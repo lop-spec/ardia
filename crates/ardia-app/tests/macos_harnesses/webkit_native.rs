@@ -754,6 +754,209 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
         false
     }
 
+    fn one_turn() {
+        unsafe {
+            let run_loop: *mut AnyObject = msg_send![class!(NSRunLoop), currentRunLoop];
+            let past: *mut AnyObject = msg_send![class!(NSDate), distantPast];
+            let mode = NSString::from_str("kCFRunLoopDefaultMode");
+            let _: bool = msg_send![run_loop, runMode: &*mode, beforeDate: past];
+        }
+    }
+
+    fn turn_by_turn(turns: usize, pause: u64, mut done: impl FnMut() -> bool) -> usize {
+        for turn in 0..turns {
+            if done() {
+                return turn;
+            }
+            one_turn();
+            std::thread::sleep(Duration::from_millis(pause));
+        }
+        turns
+    }
+
+    struct Probe<'a> {
+        tab: &'a TabId,
+        seen: &'a Seen,
+        server: &'a Server,
+        home: String,
+        cross: String,
+        tally: std::collections::BTreeMap<String, [usize; 4]>,
+    }
+
+    impl Probe<'_> {
+        fn requests(&self) -> usize {
+            self.server
+                .pending_requests
+                .load(std::sync::atomic::Ordering::SeqCst)
+        }
+
+        fn reached(&self) -> bool {
+            self.server.pending.lock().is_ok_and(|p| p.is_some())
+        }
+
+        fn cut(&self) {
+            drop(self.server.pending.lock().expect("pending request").take());
+        }
+
+        fn go_home(&self) -> bool {
+            let before = page::document_count(self.tab);
+            page::load(self.tab, &self.home);
+            let home = wait(20, || {
+                page::document_count(self.tab) > before && !services::page_loading(self.tab)
+            });
+            pump(Duration::from_millis(50));
+            self.cut();
+            if !home {
+                eprintln!("PROBE the start page didn't load: {}", load_state(self.tab));
+            }
+            home
+        }
+
+        fn natural(&mut self, label: &str, forced: bool) {
+            if !self.go_home() {
+                return;
+            }
+            let asked = event_count(self.seen);
+            page::load(self.tab, &self.cross);
+            if forced {
+                turn_by_turn(400, 50, || self.reached());
+            } else {
+                wait(10, || self.reached());
+            }
+            let reached = self.reached();
+            let stopped = stopping_ends_the_pending_load(self.tab, self.seen, self.server, asked);
+            let row = self.tally.entry(label.to_owned()).or_default();
+            row[0] += 1;
+            row[1] += usize::from(!stopped);
+            row[3] += usize::from(!reached);
+        }
+
+        fn staged(&mut self, label: &str, url: &str, lead: impl FnOnce(&Self)) {
+            if !self.go_home() {
+                return;
+            }
+            let (asked, requests) = (event_count(self.seen), self.requests());
+            let started = Instant::now();
+            page::load(self.tab, url);
+            lead(&*self);
+            let (lead_took, reached) = (started.elapsed(), self.requests() - requests);
+            let before_stop = load_state(self.tab);
+            let stop_at = event_count(self.seen);
+            let stopped = Instant::now();
+            page::stop(self.tab);
+            let at_once = !services::page_loading(self.tab);
+            let ended = wait(1, || !services::page_loading(self.tab));
+            let took = stopped.elapsed();
+            let state = load_state(self.tab);
+            let mut second = "not needed";
+            if !ended {
+                page::stop(self.tab);
+                second = if wait(1, || !services::page_loading(self.tab)) {
+                    "helped"
+                } else {
+                    "didn't help"
+                };
+            }
+            pump(Duration::from_millis(200));
+            let later = self.requests() - requests - reached;
+            let row = self.tally.entry(label.to_owned()).or_default();
+            row[0] += 1;
+            row[1] += usize::from(!ended);
+            row[2] += usize::from(later > 0);
+            row[3] += usize::from(reached == 0);
+            let first = row[0] == 1;
+            eprintln!(
+                "PROBE {label}: ended={ended} at_once={at_once} took={took:?} lead={lead_took:?} requests={reached}+{later} second_stop={second} before[{before_stop}] after[{state}]"
+            );
+            if first || !ended {
+                eprintln!(
+                    "  to Stop:\n    {}\n  since Stop:\n    {}",
+                    events_between(self.seen, asked, stop_at),
+                    events_between(self.seen, stop_at, usize::MAX)
+                );
+            }
+        }
+    }
+
+    fn pending_stop_probe(base: &str, server: &Server) -> i32 {
+        let seen: Seen = Arc::new(Mutex::new(Vec::new()));
+        let tab = TabId::new("pending-stop-probe");
+        let home = format!("{base}/upload");
+        let opened = page::open(spec(&tab, home.clone(), &seen)).is_some();
+        let window = host_in_window(&tab);
+        if !opened || window.is_none() || !wait(20, titled(&seen, "upload")) {
+            eprintln!("PROBE couldn't open the start page");
+            return 1;
+        }
+        let quiet = std::env::args().nth(3).as_deref() == Some("quiet");
+        let rounds = std::env::args()
+            .nth(4)
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(100usize);
+        let (cross, same) = (
+            format!("http://localhost:{}/pending", server.port),
+            format!("{base}/pending"),
+        );
+        let mut probe = Probe {
+            tab: &tab,
+            seen: &seen,
+            server,
+            home,
+            cross: cross.clone(),
+            tally: std::collections::BTreeMap::new(),
+        };
+        let settled = |probe: &Probe| {
+            wait(10, || probe.reached());
+            pump(Duration::from_millis(250));
+        };
+        for _ in 0..rounds {
+            probe.natural("old test", false);
+            if probe.tally.get("old test").is_some_and(|row| row[1] >= 5) {
+                break;
+            }
+        }
+        probe.natural("old test, one run loop turn at a time", true);
+        for _ in 0..20 {
+            probe.staged("stop at the request, turn by turn", &cross, |probe| {
+                turn_by_turn(400, 50, || probe.reached());
+            });
+            probe.staged("stop 250 ms after the request", &cross, settled);
+        }
+        for _ in 0..10 {
+            probe.staged("cut first, then stop", &cross, |probe| {
+                settled(probe);
+                probe.cut();
+                std::thread::sleep(Duration::from_millis(100));
+            });
+        }
+        if quiet {
+            for (kind, url) in [("cross-site", &cross), ("same-site", &same)] {
+                for turns in 0..=12 {
+                    let label = format!("{kind}, stop after {turns:02} turns");
+                    probe.staged(&label, url, |_| {
+                        turn_by_turn(turns, 40, || false);
+                    });
+                }
+                for delay in [0, 2, 5, 10, 20, 40, 80, 160] {
+                    let label = format!("{kind}, stop after {delay:03} ms");
+                    for _ in 0..4 {
+                        probe.staged(&label, url, |_| pump(Duration::from_millis(delay)));
+                    }
+                }
+            }
+        }
+        for (label, [rounds, stuck, later, early]) in &probe.tally {
+            eprintln!(
+                "TALLY {label}: {rounds} rounds, {stuck} kept loading, {later} asked the server after Stop, {early} stopped before the request"
+            );
+        }
+        page::close(&tab);
+        if let Some(window) = window {
+            let _: () = unsafe { msg_send![&*window, close] };
+        }
+        0
+    }
+
     fn uploads_reach_the_page(
         run: &mut Run,
         tab: &TabId,
@@ -1566,6 +1769,9 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
             passed: 0,
         };
         let base = format!("http://127.0.0.1:{}", server.port);
+        if std::env::args().nth(2).as_deref() == Some("pending-stop-probe") {
+            return pending_stop_probe(&base, &server);
+        }
         let rules_waiting = content_rules::state()["ready"].as_bool() != Some(true);
         let early_seen: Seen = Arc::new(Mutex::new(Vec::new()));
         let early_tab = TabId::new("native-early-close");
