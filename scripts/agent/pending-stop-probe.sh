@@ -2,23 +2,26 @@
 set -uo pipefail
 out=pending-stop-out
 mkdir -p "$out"
-sw_vers
-defaults read /System/Library/Frameworks/WebKit.framework/Resources/Info.plist CFBundleVersion
-sysctl -n hw.ncpu
 cargo fmt -p ardia-app -- --check || echo "FORMAT differs"
-cargo test --locked -p ardia-app --test macos_harnesses --no-run || exit 1
-began=$(date "+%Y-%m-%d %H:%M:%S")
-harness() { cargo test --locked -p ardia-app --test macos_harnesses -- webkit_native "$@"; }
-status=0
-harness 2>&1 | tee "$out/whole.log" | grep -E "FAIL|passed, |still loading" || status=1
-harness pending-stop-probe quiet 100 > "$out/quiet.log" 2>&1 || status=1
-grep -E "TALLY|panicked|PROBE (the|could)|still loading|never ended|ended late" "$out/quiet.log"
-busy=()
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do yes > /dev/null & busy+=($!); done
-harness pending-stop-probe loaded 200 > "$out/loaded.log" 2>&1 || status=1
-kill "${busy[@]}"
-grep -E "TALLY|panicked|PROBE (the|could)|still loading|never ended|ended late" "$out/loaded.log"
-log show --start "$began" --style compact --predicate 'subsystem == "com.apple.WebKit" AND (eventMessage CONTAINS "stopLoading:" OR eventMessage CONTAINS "Simulating a didFail" OR eventMessage CONTAINS "didStartProvisionalLoadForFrame:" OR eventMessage CONTAINS "didFailProvisionalLoadForFrame:" OR eventMessage CONTAINS "loadRequest:")' > "$out/webkit.log" 2>&1
-wc -l "$out"/*
-sed -n 1,120p "$out/quiet.log"
-exit "$status"
+cargo test --locked -p ardia-app --test macos_harnesses --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/built.json" || exit 1
+exe=$(python3 -I -c 'import json, sys
+for line in open(sys.argv[1]):
+    if line.startswith("{"):
+        m = json.loads(line)
+        if m.get("executable") and m.get("target", {}).get("name") == "macos_harnesses":
+            print(m["executable"])' "$RUNNER_TEMP/built.json" | tail -1)
+[ -x "$exe" ] || { echo "no test program was built"; exit 1; }
+cp "$exe" "$out/pending-stop-harness"
+cp scripts/agent/pending-stop-package.sh "$out/run.sh"
+strip -S -x "$out/pending-stop-harness"
+codesign --force --sign - "$out/pending-stop-harness" || exit 1
+otool -L "$out/pending-stop-harness" | tail -n +2 | grep -vE "^[[:space:]]+(/usr/lib/|/System/)" && echo "PACKAGE needs the libraries above from the build"
+size=$(($(wc -c < "$out/pending-stop-harness") >> 20))
+echo "PACKAGE $size MB before packing"
+cargo test --locked -p ardia-app --test macos_harnesses -- webkit_native > "$out/whole.log" 2>&1
+echo "WHOLE TEST exit $?"
+grep -E "FAIL|passed, |still loading|never ended|ended late" "$out/whole.log"
+"$out/run.sh" --load --rounds 100
+sed -n 1,120p "$out"/results-*/quiet.log
+if [ "$size" -ge 450 ]; then echo "PACKAGE too big to hand over, left on CI"; rm "$out/pending-stop-harness"; fi
+exit 0

@@ -106,6 +106,14 @@ mod macos {
             *server.pending.lock().expect("pending request") = Some(stream);
             return;
         }
+        if path == "/to-pending" {
+            let head = format!(
+                "HTTP/1.1 302 Found\r\nLocation: http://localhost:{}/pending\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                server.port
+            );
+            let _ = stream.write_all(head.as_bytes());
+            return;
+        }
         if let Ok(mut seen) = server.requests.lock() {
             seen.insert(path.clone());
         }
@@ -878,6 +886,49 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
         }
     }
 
+    fn stop_in_a_new_tab(probe: &mut Probe, label: &str, url: &str, lead: impl FnOnce()) {
+        probe.cut();
+        let requests = probe.requests();
+        let seen: Seen = Arc::new(Mutex::new(Vec::new()));
+        let tab = TabId::new(format!("pending-stop-new-{}", page::next_generation()));
+        if page::open(spec(&tab, url.to_owned(), &seen)).is_none() {
+            eprintln!("PROBE couldn't open a new tab");
+            return;
+        }
+        let window = host_in_window(&tab);
+        lead();
+        let reached = probe.requests() - requests;
+        let before_stop = load_state(&tab);
+        let stop_at = event_count(&seen);
+        page::stop(&tab);
+        let ended = wait(1, || !services::page_loading(&tab));
+        let state = load_state(&tab);
+        pump(Duration::from_millis(200));
+        let later = probe.requests() - requests - reached;
+        let row = probe.tally.entry(label.to_owned()).or_default();
+        row[0] += 1;
+        row[1] += usize::from(!ended);
+        row[2] += usize::from(later > 0);
+        row[3] += usize::from(reached == 0);
+        let first = row[0] == 1;
+        eprintln!(
+            "PROBE {label}: ended={ended} requests={reached}+{later} before[{before_stop}] after[{state}]"
+        );
+        if first || !ended {
+            eprintln!(
+                "  to Stop:\n    {}\n  since Stop:\n    {}",
+                events_between(&seen, 0, stop_at),
+                events_between(&seen, stop_at, usize::MAX)
+            );
+        }
+        page::close(&tab);
+        if let Some(window) = window {
+            let _: () = unsafe { msg_send![&*window, close] };
+        }
+        probe.cut();
+        pump(Duration::from_millis(50));
+    }
+
     fn pending_stop_probe(base: &str, server: &Server) -> i32 {
         let seen: Seen = Arc::new(Mutex::new(Vec::new()));
         let tab = TabId::new("pending-stop-probe");
@@ -893,9 +944,10 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
             .nth(4)
             .and_then(|n| n.parse().ok())
             .unwrap_or(100usize);
-        let (cross, same) = (
+        let (cross, same, redirect) = (
             format!("http://localhost:{}/pending", server.port),
             format!("{base}/pending"),
+            format!("{base}/to-pending"),
         );
         let mut probe = Probe {
             tab: &tab,
@@ -930,8 +982,17 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
             });
         }
         if quiet {
-            for (kind, url) in [("cross-site", &cross), ("same-site", &same)] {
-                for turns in 0..=12 {
+            for _ in 0..10 {
+                probe.staged("cross-site redirect, stop at the request, turn by turn", &redirect, |probe| {
+                    turn_by_turn(400, 50, || probe.reached());
+                });
+            }
+            for (kind, url) in [
+                ("cross-site", &cross),
+                ("same-site", &same),
+                ("cross-site redirect", &redirect),
+            ] {
+                for turns in 0..=16 {
                     let label = format!("{kind}, stop after {turns:02} turns");
                     probe.staged(&label, url, |_| {
                         turn_by_turn(turns, 40, || false);
@@ -942,6 +1003,22 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
                     for _ in 0..4 {
                         probe.staged(&label, url, |_| pump(Duration::from_millis(delay)));
                     }
+                }
+            }
+        }
+        if quiet {
+            for turns in 0..=16 {
+                let label = format!("new tab, stop after {turns:02} turns");
+                stop_in_a_new_tab(&mut probe, &label, &cross, || {
+                    turn_by_turn(turns, 40, || false);
+                });
+            }
+            for delay in [0, 2, 5, 10, 20, 40, 80, 160] {
+                let label = format!("new tab, stop after {delay:03} ms");
+                for _ in 0..4 {
+                    stop_in_a_new_tab(&mut probe, &label, &cross, || {
+                        pump(Duration::from_millis(delay));
+                    });
                 }
             }
         }
@@ -1770,7 +1847,9 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
         };
         let base = format!("http://127.0.0.1:{}", server.port);
         if std::env::args().nth(2).as_deref() == Some("pending-stop-probe") {
-            return pending_stop_probe(&base, &server);
+            let code = pending_stop_probe(&base, &server);
+            let _ = std::fs::remove_dir_all(&scratch);
+            return code;
         }
         let rules_waiting = content_rules::state()["ready"].as_bool() != Some(true);
         let early_seen: Seen = Arc::new(Mutex::new(Vec::new()));
