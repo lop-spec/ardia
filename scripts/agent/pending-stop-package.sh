@@ -124,7 +124,9 @@ probe() {
   say "$name: exit $code after $waited s"
   grep -E "TALLY|panicked|PROBE (the|couldn)|still loading|never ended|ended late" "$log" | tee -a "$out/summary.txt"
   sync
-  /usr/bin/log show --start "$began" --style compact --predicate 'process == "pending-stop-harness" AND subsystem == "com.apple.WebKit" AND (eventMessage CONTAINS "stopLoading:" OR eventMessage CONTAINS "Simulating a didFail" OR eventMessage CONTAINS "didStartProvisionalLoadForFrame:" OR eventMessage CONTAINS "didFailProvisionalLoadForFrame:" OR eventMessage CONTAINS "didReceiveServerRedirect" OR eventMessage CONTAINS "loadRequest:")' > "$out/$name.webkit.log" 2>&1
+  /usr/bin/log show --start "$began" --info --debug --style compact --predicate 'process == "pending-stop-harness"' 2>&1 | tail -n +2 > "$out/$name.system.log"
+  grep -E "stopLoading|Simulating a didFail|didStartProvisionalLoad|didFailProvisionalLoad|didReceiveServerRedirect|loadRequest" "$out/$name.system.log" > "$out/$name.webkit.log"
+  say "$name: $(($(wc -l < "$out/$name.webkit.log"))) WebKit loading messages out of $(($(wc -l < "$out/$name.system.log"))) in the system log"
   sync
 }
 
