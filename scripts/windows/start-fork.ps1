@@ -13,17 +13,35 @@ function Fail([string]$message) {
   throw "start-fork: $message"
 }
 
-Add-Type -Namespace ForkSession -Name Native -MemberDefinition @'
+$nativeLoaded = $false
+try {
+  Add-Type -Namespace ForkSession -Name Native -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern uint WTSGetActiveConsoleSessionId();
 '@
+  $nativeLoaded = $true
+} catch {
+  if ($env:FORK_NATIVE_DLL -and (Test-Path -LiteralPath $env:FORK_NATIVE_DLL -PathType Leaf)) {
+    [void][System.Reflection.Assembly]::LoadFrom($env:FORK_NATIVE_DLL)
+    $nativeLoaded = $null -ne [ForkSession.Native]
+  }
+  if (-not $nativeLoaded) { Fail "could not load the session helpers ($($_.Exception.Message))" }
+}
 
 function Test-AnodeSeat([int]$session) {
   try {
-    $anode = Join-Path $env:LOCALAPPDATA "Programs\Anode\anode.exe"
-    if (-not (Test-Path -LiteralPath $anode -PathType Leaf)) { return $false }
-    $raw = & $anode status --json 2>$null
-    if ($LASTEXITCODE -ne 0 -or -not $raw) { return $false }
-    $state = ($raw -join "`n") | ConvertFrom-Json
+    $text = $null
+    if ($env:FORK_ANODE_STATUS_FILE -and (Test-Path -LiteralPath $env:FORK_ANODE_STATUS_FILE -PathType Leaf)) {
+      $text = [System.IO.File]::ReadAllText($env:FORK_ANODE_STATUS_FILE)
+    }
+    if (-not $text) {
+      $anode = Join-Path $env:LOCALAPPDATA "Programs\Anode\anode.exe"
+      if (Test-Path -LiteralPath $anode -PathType Leaf) {
+        $raw = & $anode status --json 2>$null
+        if ($LASTEXITCODE -eq 0 -and $raw) { $text = ($raw -join "`n") }
+      }
+    }
+    if (-not $text) { return $false }
+    $state = $text | ConvertFrom-Json
     return ($state.state -eq "ready" -and $state.viewerVisible -eq $false -and $state.viewOnly -eq $true -and
       $null -ne $state.seat -and [int]$state.seat.session -eq $session -and
       $null -ne $state.pointerGuard -and $state.pointerGuard.installed -eq $true)
@@ -89,9 +107,20 @@ if (Test-Path -LiteralPath $dataRoot) {
 }
 
 $exe = Join-Path $appRoot "Ardia.exe"
+function Get-CachedFileHash([string]$path) {
+  $full = [System.IO.Path]::GetFullPath($path)
+  if ($env:FORK_HASH_CACHE -and (Test-Path -LiteralPath $env:FORK_HASH_CACHE -PathType Leaf)) {
+    try {
+      $cache = Get-Content -LiteralPath $env:FORK_HASH_CACHE -Raw | ConvertFrom-Json
+      $known = $cache.PSObject.Properties[$full]
+      if ($known -and $known.Value) { return ([string]$known.Value).ToLowerInvariant() }
+    } catch { }
+  }
+  return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
 $hashes = [ordered]@{}
 foreach ($name in @("Ardia.exe", "ArdiaApp.dll", "chrome.dll")) {
-  $hashes[$name] = (Get-FileHash -LiteralPath (Join-Path $appRoot $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+  $hashes[$name] = Get-CachedFileHash (Join-Path $appRoot $name)
 }
 
 $psi = New-Object System.Diagnostics.ProcessStartInfo

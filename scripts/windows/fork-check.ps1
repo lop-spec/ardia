@@ -23,7 +23,9 @@ function Fail([string]$message) {
   throw "fork-check: $message"
 }
 
-Add-Type -Namespace ForkSession -Name Native -MemberDefinition @'
+$nativeLoaded = $false
+try {
+  Add-Type -Namespace ForkSession -Name Native -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern uint WTSGetActiveConsoleSessionId();
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
@@ -31,14 +33,30 @@ Add-Type -Namespace ForkSession -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
 '@
+  $nativeLoaded = $true
+} catch {
+  if ($env:FORK_NATIVE_DLL -and (Test-Path -LiteralPath $env:FORK_NATIVE_DLL -PathType Leaf)) {
+    [void][System.Reflection.Assembly]::LoadFrom($env:FORK_NATIVE_DLL)
+    $nativeLoaded = $null -ne [ForkSession.Native]
+  }
+  if (-not $nativeLoaded) { Fail "could not load the native helpers ($($_.Exception.Message))" }
+}
 
 function Test-AnodeSeat([int]$session) {
   try {
-    $anode = Join-Path $env:LOCALAPPDATA "Programs\Anode\anode.exe"
-    if (-not (Test-Path -LiteralPath $anode -PathType Leaf)) { return $false }
-    $raw = & $anode status --json 2>$null
-    if ($LASTEXITCODE -ne 0 -or -not $raw) { return $false }
-    $state = ($raw -join "`n") | ConvertFrom-Json
+    $text = $null
+    if ($env:FORK_ANODE_STATUS_FILE -and (Test-Path -LiteralPath $env:FORK_ANODE_STATUS_FILE -PathType Leaf)) {
+      $text = [System.IO.File]::ReadAllText($env:FORK_ANODE_STATUS_FILE)
+    }
+    if (-not $text) {
+      $anode = Join-Path $env:LOCALAPPDATA "Programs\Anode\anode.exe"
+      if (Test-Path -LiteralPath $anode -PathType Leaf) {
+        $raw = & $anode status --json 2>$null
+        if ($LASTEXITCODE -eq 0 -and $raw) { $text = ($raw -join "`n") }
+      }
+    }
+    if (-not $text) { return $false }
+    $state = $text | ConvertFrom-Json
     return ($state.state -eq "ready" -and $state.viewerVisible -eq $false -and $state.viewOnly -eq $true -and
       $null -ne $state.seat -and [int]$state.seat.session -eq $session -and
       $null -ne $state.pointerGuard -and $state.pointerGuard.installed -eq $true)
@@ -85,6 +103,18 @@ function New-CaseDir([string]$outRoot, [string]$name) {
   return $dir
 }
 
+function Get-CachedFileHash([string]$path) {
+  $full = [System.IO.Path]::GetFullPath($path)
+  if ($env:FORK_HASH_CACHE -and (Test-Path -LiteralPath $env:FORK_HASH_CACHE -PathType Leaf)) {
+    try {
+      $cache = Get-Content -LiteralPath $env:FORK_HASH_CACHE -Raw | ConvertFrom-Json
+      $known = $cache.PSObject.Properties[$full]
+      if ($known -and $known.Value) { return ([string]$known.Value).ToLowerInvariant() }
+    } catch { }
+  }
+  return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
 function Get-AppHashes([string]$app) {
   if (-not $app) { return $null }
   if (-not (Test-Path -LiteralPath $app -PathType Container)) { Fail "-App '$app' is not a folder" }
@@ -93,7 +123,7 @@ function Get-AppHashes([string]$app) {
   foreach ($name in @("Ardia.exe", "ArdiaApp.dll", "chrome.dll")) {
     $path = Join-Path $root $name
     if (Test-Path -LiteralPath $path -PathType Leaf) {
-      $hashes[$name] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+      $hashes[$name] = Get-CachedFileHash $path
     } else {
       $hashes[$name] = $null
     }
@@ -114,16 +144,21 @@ function Write-CaseVerdict([string]$caseDir, [string]$name, [string]$status, [st
 }
 
 function Stop-ProcessTree([int]$rootPid) {
-  $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $rootPid" -ErrorAction SilentlyContinue)
-  foreach ($child in $children) { Stop-ProcessTree ([int]$child.ProcessId) }
-  Stop-Process -Id $rootPid -Force -ErrorAction SilentlyContinue
+  $taskkill = Join-Path $env:SystemRoot "System32\taskkill.exe"
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  & $taskkill /PID $rootPid /T /F *> $null
+  $ErrorActionPreference = $previous
 }
 
 function Start-ForkApp([string]$app, [string]$dataDir, [string]$caseDir, [string]$label) {
   $startScript = Join-Path $scriptDir "start-fork.ps1"
   $recordPath = Join-Path $caseDir ("start-" + $label + ".json")
-  $output = & powershell -NoProfile -ExecutionPolicy Bypass -File $startScript -App $app -DataDir $dataDir -WaitReady -TimeoutSeconds 90 -Out $recordPath 2>&1
-  if ($LASTEXITCODE -ne 0) { throw "start-fork failed for $label`: $($output -join ' ')" }
+  try {
+    $output = & $startScript -App $app -DataDir $dataDir -WaitReady -TimeoutSeconds 90 -Out $recordPath 2>&1
+  } catch {
+    throw "start-fork failed for $label`: $($_.Exception.Message)"
+  }
   return (Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json)
 }
 
@@ -169,14 +204,24 @@ function Get-UiaCaptions([IntPtr]$hwnd) {
   Add-Type -AssemblyName UIAutomationTypes
   $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
   $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
-  $wanted = @("Menu", "Minimize", "Maximize", "Restore Down", "Close")
+  $aliases = @{
+    "Menu" = @("Menu", ("$([char]0x83DC)$([char]0x5355)"))
+    "Minimize" = @("Minimize", ("$([char]0x6700)$([char]0x5C0F)$([char]0x5316)"))
+    "Maximize" = @("Maximize", ("$([char]0x6700)$([char]0x5927)$([char]0x5316)"))
+    "Restore Down" = @("Restore Down", ("$([char]0x8FD8)$([char]0x539F)"))
+    "Close" = @("Close", ("$([char]0x5173)$([char]0x95ED)"))
+  }
   $found = [ordered]@{}
   foreach ($button in $buttons) {
     $name = $button.Current.Name
-    if ($wanted -contains $name -and -not $found.Contains($name)) {
+    $canonical = $null
+    foreach ($key in $aliases.Keys) {
+      if ($aliases[$key] -contains $name) { $canonical = $key; break }
+    }
+    if ($canonical -and -not $found.Contains($canonical)) {
       $rect = $button.Current.BoundingRectangle
       if (-not $rect.IsEmpty) {
-        $found[$name] = @{
+        $found[$canonical] = @{
           left = [math]::Round($rect.Left, 2)
           top = [math]::Round($rect.Top, 2)
           right = [math]::Round($rect.Right, 2)
