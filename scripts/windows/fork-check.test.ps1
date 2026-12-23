@@ -13,7 +13,7 @@ try {
   $out = Join-Path $root "blocked"
   & powershell -NoProfile -ExecutionPolicy Bypass -File $check -Candidate $root -Case "popup,smoke" -Modes "00,01" -Out $out | Out-Null
   $verdict = Get-Content -LiteralPath (Join-Path $out "verdict.json") -Raw | ConvertFrom-Json
-  Assert ($verdict.ok -eq $true) "blocked cases keep ok=true"
+  Assert ($verdict.ok -eq $false) "blocked cases do not count as a passing run"
   Assert ($verdict.results.Count -eq 2) "comma separated cases bind as an array"
   Assert ($verdict.results[0].case -eq "popup" -and $verdict.results[0].status -eq "BLOCKED") "popup is blocked without a fixture"
   Assert ($verdict.results[1].case -eq "smoke" -and $verdict.results[1].status -eq "BLOCKED") "smoke is blocked without an app"

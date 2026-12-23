@@ -288,7 +288,7 @@ function Run-CaptionsArm([string]$app, [string]$arm, [string]$caseDir, [int]$run
         $checks += [ordered]@{ name = "order_min_max_close"; ok = ($min.left -lt $max.left -and $max.left -lt $close.left); detail = "$($min.left) < $($max.left) < $($close.left)?" }
         $closeRightExpect = $metrics.client.right - (9.0 * $scale) - (8.0 * $scale)
         $delta = [math]::Abs($close.right - $closeRightExpect)
-        $checks += [ordered]@{ name = "close_right_edge_within_1px"; ok = ($delta -le 1.5); detail = "close.right=$($close.right) expected=$closeRightExpect delta=$delta" }
+        $checks += [ordered]@{ name = "close_right_edge_within_1px"; ok = ($delta -le 1.0); detail = "close.right=$($close.right) expected=$closeRightExpect delta=$delta" }
       } else {
         $checks += [ordered]@{ name = "captions_present"; ok = $false; detail = "Minimize/Maximize/Close not all found in UIA" }
       }
@@ -484,7 +484,7 @@ foreach ($name in $Case) {
   }
   $overall.results += [ordered]@{ case = $name; status = $verdict.status; reason = $verdict.reason }
   if ($verdict.status -eq "BLOCKED") { $overall.blocked += $name }
-  if ($verdict.status -eq "FAIL") { $overall.ok = $false }
+  if ($verdict.status -ne "PASS") { $overall.ok = $false }
 }
 
 $overall.finishedAt = (Get-Date).ToUniversalTime().ToString("o")
