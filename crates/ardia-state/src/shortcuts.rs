@@ -23,6 +23,10 @@ impl Platform {
     pub const fn is_mac(self) -> bool {
         matches!(self, Platform::Mac)
     }
+
+    pub const fn is_windows(self) -> bool {
+        matches!(self, Platform::Windows)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]

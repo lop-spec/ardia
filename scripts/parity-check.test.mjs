@@ -28,6 +28,7 @@ import {
   extractMobileActions,
   extractMobileSettings,
   extractUnreadPhoneSettings,
+  isValidStatus,
   needErrors,
   readMatrix,
   refusalErrors,
@@ -752,6 +753,7 @@ test("the matrix and Availability::of must agree on what each desktop refuses", 
   const arms = [
     '            Hide | Cast => Self::MacOnly("only on macOS"),',
     '            Share => Self::NotOnLinux("no dialog"),',
+    '            NewTab => Self::WindowsForkRemoved("removed from the Windows fork"),',
     '            VideoTour if VIDEO_TOUR_URL.is_none() => {\n                Self::Nowhere("There\'s no video")\n            }',
   ].join("\n");
   const refusals = extractCommandRefusals(commands, availability(arms));
@@ -759,6 +761,7 @@ test("the matrix and Availability::of must agree on what each desktop refuses", 
     "std:hide:": ["windows", "linux"],
     cast: ["windows", "linux"],
     share: ["linux"],
+    newTab: ["windows"],
     videoTour: ["macos", "windows", "linux"],
   });
   assert.equal(extractCommandRefusals(commands, availability(arms, 'Some("https://a.example")')).has("videoTour"), false);
@@ -766,11 +769,18 @@ test("the matrix and Availability::of must agree on what each desktop refuses", 
   assert.throws(() => extractCommandRefusals(commands, availability('            Gone => Self::MacOnly("x"),')), /isn't a Command/);
 
   const na = "not-applicable:app-hiding-is-a-macos-concept";
+  const removed = "not-applicable:removed-in-windows-fork";
   const row = (macos, windows, linux) => ({ macos, windows, linux });
-  const good = { newTab: row("implemented", "shared", "implemented"), "std:hide:": row("implemented", na, na), cast: row("implemented", "tracked:#1", "tracked:#1"), share: row("implemented", "implemented", na), videoTour: row("tracked:#2", "tracked:#2", "tracked:#2") };
+  const good = { newTab: row("implemented", removed, "implemented"), "std:hide:": row("implemented", na, na), cast: row("implemented", "tracked:#1", "tracked:#1"), share: row("implemented", "implemented", na), videoTour: row("tracked:#2", "tracked:#2", "tracked:#2") };
   assert.deepEqual(refusalErrors(good, refusals), []);
   assert.match(refusalErrors({ ...good, cast: row("implemented", "implemented", "tracked:#1") }, refusals).join(), /"cast" claims "implemented" on windows/);
   assert.match(refusalErrors({ ...good, newTab: row("implemented", "implemented", na) }, refusals).join(), /"newTab" is .* on linux, but Availability::of still offers it/);
+  assert.match(refusalErrors({ ...good, newTab: row("implemented", "implemented", "implemented") }, refusals).join(), /"newTab" claims "implemented" on windows/);
+  const misused = { ...good, share: row("implemented", removed, na) };
+  assert.match(refusalErrors(misused, refusals).join(), /"share" is "not-applicable:removed-in-windows-fork" on windows, but Availability::of still offers it/);
+  assert.equal(isValidStatus(removed, "macos"), false);
+  assert.equal(isValidStatus(removed, "windows"), true);
+  assert.equal(isValidStatus(removed, "linux"), false);
 });
 
 test("desktop stub gate passes a fixture whose every non-macOS stub is baselined", () => {

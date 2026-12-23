@@ -8,6 +8,7 @@ pub enum Availability {
     Everywhere,
     MacOnly(&'static str),
     NotOnLinux(&'static str),
+    WindowsForkRemoved(&'static str),
     Nowhere(&'static str),
 }
 
@@ -33,8 +34,10 @@ impl Availability {
             Availability::Everywhere => None,
             Availability::MacOnly(_) if platform.is_mac() => None,
             Availability::NotOnLinux(_) if !matches!(platform, Platform::Linux) => None,
+            Availability::WindowsForkRemoved(_) if !platform.is_windows() => None,
             Availability::MacOnly(reason)
             | Availability::NotOnLinux(reason)
+            | Availability::WindowsForkRemoved(reason)
             | Availability::Nowhere(reason) => Some(reason),
         }
     }

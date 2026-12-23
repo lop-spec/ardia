@@ -50,6 +50,7 @@ export const NOT_APPLICABLE_REASONS = new Map([
   ["macos-draws-its-own-window-buttons", ["macos"]],
   ["metalfx-is-an-apple-framework", ["windows", "linux"]],
   ["no-share-dialog-every-linux-desktop-supports", ["linux"]],
+  ["removed-in-windows-fork", ["windows"]],
   ["webkit-engine-is-macos-only", ["windows", "linux"]],
 ]);
 
@@ -93,7 +94,7 @@ export function extractDesktopCommands(source) {
   return ids;
 }
 
-const REFUSED_ON = { MacOnly: ["windows", "linux"], NotOnLinux: ["linux"], Nowhere: DESKTOP_OSES };
+const REFUSED_ON = { MacOnly: ["windows", "linux"], NotOnLinux: ["linux"], WindowsForkRemoved: ["windows"], Nowhere: DESKTOP_OSES };
 
 export function extractCommandRefusals(commandsSource, availabilitySource) {
   const enumBlock = commandsSource.match(/string_enum!\(Command\s*\{([\s\S]*?)\}\s*default/);
@@ -104,7 +105,7 @@ export function extractCommandRefusals(commandsSource, availabilitySource) {
   }
   const ids = new Map([...enumBlock[1].matchAll(/^\s*(\w+)\s*=\s*"([^"]+)"/gm)].map(([, name, id]) => [name, id]));
   const arm =
-    /\s*([A-Z]\w*(?:\s*\|\s*[A-Z]\w*)*)(\s+if\s+VIDEO_TOUR_URL\.is_none\(\))?\s*=>\s*(?:\{\s*)?Self::(MacOnly|NotOnLinux|Nowhere)\(\s*"(?:[^"\\]|\\.)*",?\s*\)\s*\}?,?/y;
+    /\s*([A-Z]\w*(?:\s*\|\s*[A-Z]\w*)*)(\s+if\s+VIDEO_TOUR_URL\.is_none\(\))?\s*=>\s*(?:\{\s*)?Self::(MacOnly|NotOnLinux|WindowsForkRemoved|Nowhere)\(\s*"(?:[^"\\]|\\.)*",?\s*\)\s*\}?,?/y;
   const refusals = new Map();
   let at = 0;
   for (let match = arm.exec(table[1]); match; match = arm.exec(table[1])) {
