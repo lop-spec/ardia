@@ -557,7 +557,9 @@ impl AppCoordinator {
             return false;
         }
         let scratch = self.config().scratch;
-        !(scratch && crate::cli::test_hooks_allowed(scratch) && crate::cli::test_build_copy())
+        !(scratch
+            && crate::cli::test_hooks_allowed(scratch)
+            && (cfg!(test) || crate::cli::test_build_copy()))
     }
 
     pub(crate) fn program_control_on(&self) -> bool {
