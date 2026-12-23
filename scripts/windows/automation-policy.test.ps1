@@ -1,5 +1,6 @@
 $ErrorActionPreference = "Stop"
 $utf8 = New-Object System.Text.UTF8Encoding $false
+function Pass([string]$name) { Write-Output ("case " + $name + ": PASS") }
 $repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $root = Join-Path $env:TEMP ("ardia-automation-policy-test-" + [guid]::NewGuid().ToString("N"))
 $ext = Join-Path $root "ext"
@@ -35,6 +36,7 @@ try {
     $missing = $true
   }
   if (-not $missing) { throw "missing manifest was not refused" }
+  Pass "dry-run-manifest-and-restore"
 
   $policyTestRoot = "HKCU:\Software\ArdiaForkPolicyTest-" + [guid]::NewGuid().ToString("N")
   $policyTestSettings = Join-Path $policyTestRoot "ExtensionSettings"
@@ -88,12 +90,19 @@ try {
 
     New-Item -Path (Join-Path $root3 "ExtensionSettings") -Force | Out-Null
     Set-ItemProperty -Path (Join-Path $root3 "ExtensionSettings") -Name $id -Value $originalValue -Type String
+    Set-ItemProperty -Path (Join-Path $root3 "ExtensionSettings") -Name "other" -Value "keep" -Type String
+    [System.IO.File]::WriteAllText((Join-Path $ext "pi-background-config.mjs"), $original)
+    [System.IO.File]::WriteAllText((Join-Path $vendor "pi-background-config.mjs"), $original)
     $pairingDry = Join-Path $root "pairing-dry.json"
     [System.IO.File]::WriteAllText($pairingDry, "dry-pairing`n")
     $backupDry = Join-Path $root "backup-dry-check"
     & (Join-Path $PSScriptRoot "automation-policy-install.ps1") -BackupDir $backupDry -PiExtensionDir $ext -PiVendorDir $vendor -PiPairingFile @($pairingDry) -PolicyRoot $root3 -DryRun | Out-Null
     if ((Get-ItemProperty -LiteralPath (Join-Path $root3 "ExtensionSettings") -Name $id).$id -ne $originalValue) { throw "dry run changed the registry" }
+    if ((Get-ItemProperty -LiteralPath (Join-Path $root3 "ExtensionSettings") -Name "other")."other" -ne "keep") { throw "dry run changed an unrelated policy value" }
+    if ([System.IO.File]::ReadAllText((Join-Path $ext "pi-background-config.mjs")) -ne $original) { throw "dry run changed the first Pi config" }
+    if ([System.IO.File]::ReadAllText((Join-Path $vendor "pi-background-config.mjs")) -ne $original) { throw "dry run changed the second Pi config" }
     if ([System.IO.File]::ReadAllText($pairingDry) -ne "dry-pairing`n") { throw "dry run changed the pairing file" }
+    Pass "dry-run-leaves-files-and-registry-unchanged"
 
     New-Item -Path (Join-Path $root4 "ExtensionSettings") -Force | Out-Null
     $backup4 = Join-Path $root "backup-corrupt"
@@ -111,6 +120,7 @@ try {
   } finally {
     foreach ($r in @($root2, $root3, $root4)) { if (Test-Path -LiteralPath $r) { Remove-Item -LiteralPath $r -Recurse -Force -ErrorAction SilentlyContinue } }
   }
+  Pass "parent-key-cleanup-root-mode-mismatch-and-backup-failures"
 
   Write-Output "automation-policy test: PASS"
 } finally {

@@ -18,6 +18,21 @@ $settingsKey = Join-Path $policyRoot "ExtensionSettings"
 if ([string]$manifest.policyRoot -ne $policyRoot) { throw "automation-policy-uninstall: restore manifest policy root '$($manifest.policyRoot)' does not match '$policyRoot'" }
 if ([bool]$manifest.dryRun -ne [bool]$DryRun) { throw "automation-policy-uninstall: restore manifest dryRun=$($manifest.dryRun) does not match -DryRun=$([bool]$DryRun)" }
 
+foreach ($entry in @($manifest.piBackups)) {
+  if (-not $entry) { continue }
+  if (-not (Test-Path -LiteralPath $entry.backup -PathType Leaf)) { throw "automation-policy-uninstall: backup '$($entry.backup)' is missing" }
+  if ([string]::IsNullOrEmpty([string]$entry.sha256)) { throw "automation-policy-uninstall: backup '$($entry.backup)' has no recorded hash" }
+  $backupHash = (Get-FileHash -LiteralPath $entry.backup -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($backupHash -ne [string]$entry.sha256) { throw "automation-policy-uninstall: backup '$($entry.backup)' is corrupted" }
+}
+foreach ($entry in @($manifest.pairingBackups)) {
+  if (-not $entry) { continue }
+  if (-not (Test-Path -LiteralPath $entry.backup -PathType Leaf)) { throw "automation-policy-uninstall: pairing backup '$($entry.backup)' is missing" }
+  if ([string]::IsNullOrEmpty([string]$entry.sha256)) { throw "automation-policy-uninstall: pairing backup '$($entry.backup)' has no recorded hash" }
+  $backupHash = (Get-FileHash -LiteralPath $entry.backup -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($backupHash -ne [string]$entry.sha256) { throw "automation-policy-uninstall: pairing backup '$($entry.backup)' is corrupted" }
+}
+
 if (-not $DryRun) {
   if ($null -ne $manifest.previousValue) {
     if (-not (Test-Path -LiteralPath $policyRoot)) { New-Item -Path $policyRoot -Force | Out-Null }
