@@ -1,0 +1,81 @@
+# Ardia Windows fork (`lop-spec/ardia`, branch `fork/windows-stability`)
+
+This fork starts from upstream commit `9a5a272a17b75eca1960d3644d7af64b27d15489` and changes the Windows build only at platform boundaries. Other platforms keep the upstream behavior and tests. Nothing here changes the upstream license, notices or third-party attributions.
+
+Status legend: **done** = implemented and locally verified; **blocked** = not finished, with the reason and unblock condition written down; **not measured** = no verified sample, so no number is claimed.
+
+## 1. Changes in the Windows fork
+
+### M2 — caption buttons at the top-right corner (done, local tests)
+
+- `crates/ardia-ui/src/window/caption_buttons.rs`: on Windows, non-bare spots keep only the app menu on the left; the corner always holds Minimize, Maximize/Restore and Close in system order (Close at the far right). Full-screen still draws no buttons. `wants_corner`, `controls_on_screen`, `strip_peek_controls`, `corner_plate` and the caption drawing derive from the same placement.
+- `crates/ardia-ui/src/window/layout.rs`: the Windows caption anchor stays `[width - inset, inset + row.center]` when a side panel, dock rail or the right sidebar opens; the sidebar header yields room once the sidebar is fully docked (`crates/ardia-ui/src/sidebar/header_room.rs::corner_over_peek`).
+- `crates/ardia-ui/src/little_ardia/` and `crates/ardia-ui/src/settings/mod.rs`: the Small Ardia window and Settings draw their captions right-anchored on Windows and reserve the trailing room.
+- Evidence: `cargo test --locked -p ardia-ui --lib -- caption_buttons window_buttons window_frame_drag corner_plate_overlays extension_corners extension_popup` → 132 passed, 0 failed (log in the local handoff folder; not committed).
+- Runtime evidence (hidden Anode seat, session 2, fresh data dir, ci-package build of candidate `6d37df2`): `scripts/windows/fork-check.ps1 -Candidate <app> -Case captions` → PASS. On a 1280×680 client the UIA tree reports Menu at x=10..26, Minimize 1211..1227, Maximize 1229..1245, Close 1247..1263; `close.right` equals client right (1280) − 9 − 8 = 1263 with delta 0 px, so the buttons sit at the top-right corner in system order with the menu on the left. `-Case smoke` → PASS (window opened, process alive). Raw samples stay in the local handoff folder (not committed).
+
+### M3 — extension popup showing a solid colour (blocked)
+
+Not implemented in this pass. Reason: the B design (an explicit owned-hosting role for engine-top-level extension popups across `gpui`, `gpui_windows` and `ardia-ui`) was not written, and the pixel criterion needs the real identity-authenticator 8.0.2 extension plus a self-built test extension in a fresh profile on the hardware GPU inside an isolated desktop. Neither was available. Unblock: implement B, then run the 100-cycle pixel histogram check on an isolated seat with real extensions.
+
+### M4 — background automation extension without the debug infobar (artifacts ready, probe blocked)
+
+- Artifacts in `docs/automation-extension/`: fork-repacked Playwright background extension `pi-background.crx` (CRX3, RSA-2048, signature verified against `public-key.b64.txt`), extension ID `jjhakbmjfbigcfkflhlcocofcchnfefl`, version `0.4.0.8`, update feed `update.xml` served from `https://raw.githubusercontent.com/lop-spec/ardia/fork/windows-stability/docs/automation-extension/update.xml`, and `id.txt`. The private key stays on the maintainer machine in a private folder and is not committed. The manifest `key` is stripped; Playwright `LICENSE` is kept; the pairing file is not packed; the `extensionId` inside the CRX copy points to the fork ID.
+- Scripts: `scripts/windows/automation-policy-install.ps1` (writes only `HKCU\Software\Policies\Helium\ExtensionSettings\<id>` with `{"installation_mode":"normal_installed","update_url":"..."}`, backs up the key with `reg export`, backs up and rewrites `extensionId` in the two `pi-background-config.mjs` copies, writes `restore-manifest.json`) and `scripts/windows/automation-policy-uninstall.ps1` (removes only that value, removes keys it created, restores both Pi configs and verifies). `normal_installed` is preferred so the user keeps the UI switch; `force_installed` is the fallback.
+- **Probe not executed.** `HKCU\Software\Policies\Helium` is per-user and the owner's daily Ardia (`session 4`) was running during this pass; writing the policy would have reached that live browser, which the task forbids. The 20/20 Pi task, stop-in-1s and focus checks also need the real pairing and identity extension, which were not touched. Unblock: run on a machine or window where no daily Ardia/Helium is running, install with backup, then verify extension location, no infobar, 20/20 task, stop ≤1 s and no focus steal, then uninstall and confirm no residue.
+- Not used: no engine patch, no global debugger switch, no UI auto-dismiss, no policy keys outside the extension value.
+
+### M5 — first-batch removals on Windows
+
+Implemented with the R0 rules: `Availability::WindowsForkRemoved` in `crates/ardia-state/src/commands/availability.rs` (refusal on Windows only), `- "removed-in-windows-fork"` as a Windows-only `not-applicable` reason in `scripts/parity-check.mjs` and its test, and `When::RemovedInWindowsFork` for settings rows.
+
+| Item | What changed on Windows | Status |
+| --- | --- | --- |
+| R8 Containers UI | Settings rows `profiles.containers` and `profiles.containerIndicator` hidden; container sheet commands ignored; tab menu container entries empty; `containerIndicator` matrix row set to `not-applicable:removed-in-windows-fork`. Old container settings, isolation data and engine refusals are kept. | done in this pass |
+| R1, R2, R3, R6, R7, R9, R10, R11, R12 | — | not done in this pass (see section 5) |
+| R4 Little Ardia, R5 Peek | Untouched; kept as required. | kept |
+
+Restore: revert the matching commit (`git revert <sha>`), rebuild; no data migration is involved because old keys and serialized values are never deleted.
+
+### M6 — performance work (partial)
+
+- **First-frame observer** (the clearest 1000× candidate): `third_party/gpui/gpui/src/window.rs` adds `on_first_frame_presented` (fires once on the first successful submitted draw with timing, then unsubscribes); `crates/ardia-ui/src/launch_frames.rs` uses it instead of re-subscribing on every presented frame. Unit test in gpui covers no-timing, failed submit, first success and multi-observer. Measured counts: not measured in this pass (needs probe builds and a display link).
+- Frame-drop, GPU/WARP matrix, startup/switch/new-tab/idle/memory targets and the 1000× receipts: not measured in this pass; no numbers are claimed.
+
+### M7 — final build, soak and validation
+
+- Candidate `ci-package` build of `6d37df2` (assembled from the bare engine copy of Chromium 159.0.8154.112, with uBlock Origin precompiled) passed the hidden-seat `smoke` and `captions` checks; file hashes: `Ardia.exe` `a416ba07275fead1a6904eb35235dcafa11f25fb0c5f60fd46b9c2b442d6a450`, `ArdiaApp.dll` `6aa90114cfe7eed02420a624ac22de1e9752fec5e664ac4cd7d7b09dc64878d8`, `chrome.dll` `0c0f6ffbaa996fc6334d0e6af1e92d515ae63bccc2ce19ab9215594e19a286d3`.
+- Not completed in this pass: final `release` build, 2-hour short soak, 8-hour soak, the 20-pair performance matrix and X's independent re-run. Reason and unblock conditions are in the handoff report.
+
+## 2. jisu / Thorium adoption table
+
+| Idea | Decision | Reason and data |
+| --- | --- | --- |
+| Separate first-screen work from later work; on-demand work | Adopted in M6 first-frame observer only | Removes per-frame observer work; data: not measured |
+| Duplicate-write removal | Kept for later | No verified measurement yet |
+| Software-first rendering, second-level freeze, auto-closing pages, always-on prewarm | Not adopted | Would trade hardware acceleration, page state and idle power; owner's rules forbid trading reliability |
+| Fixed build profile and repeated paired performance comparison | Adopted as method | Thorium-style fixed profile and A/B pairs in `scripts/benchmarks/windows-paired.mjs`; data: not measured |
+| Engine-level compile flags, switching kernels, disabling security features, default network prediction, changing system GPU settings | Not adopted | Needs engine CI permissions and conflicts with safety/owner rules |
+
+## 3. Upstream differences
+
+- Only platform-boundary behavior differs: Windows caption placement (`crates/ardia-ui`), Windows fork availability/removal (see the table), the new fork-only `FORK/` docs, `docs/automation-extension/`, `scripts/windows/fork-check.ps1`, `scripts/windows/start-fork.ps1`, `scripts/windows/automation-policy-*.ps1`, `scripts/benchmarks/windows-paired.mjs(.test.mjs)`, and the sanitized `fork-notes/00-evidence.md` + `fork-notes/06-consensus-final.md`.
+- macOS, Linux, iPhone and Android behavior is unchanged. `script/parity-check.mjs` baseline still passes.
+
+## 4. Performance receipt
+
+No verified measurements were collected in this pass. The 1000× statement is therefore: **no single item reached 1000× in this pass; whole-browser speed-up is not claimed.** The table placeholders below list what X should measure; no cell holds an invented number.
+
+| Item | A measured | B measured | Ratio / percent | Reached 1000× | Reason / limit |
+| --- | ---: | ---: | --- | --- | --- |
+| First-frame observer callbacks per 3,600 draws | not measured | not measured | not measured | not measured | needs probe builds + display link |
+| Startup (process → first content window / first usable / first local page) | not measured | not measured | not measured | not measured | needs real display link probe |
+| Switch tab (to visible / input to first pixel / second animation frame) | not measured | not measured | not measured | not measured | needs real display link probe |
+| New tab | not measured | not measured | not measured | not measured | needs real display link probe |
+| Frame drops | not measured | not measured | not measured | not measured | needs real display link probe |
+| Idle CPU / wakeups | not measured | not measured | not measured | not measured | needs Windows event tracing |
+| 20 / 100 tabs and reclaimed memory | not measured | not measured | not measured | not measured | needs process-tree sampling |
+
+## 5. Handoff report
+
+`fork-handoff/REPORT.md` outside the repository lists each item's status, commands, evidence paths and blockers.

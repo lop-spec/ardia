@@ -18,6 +18,8 @@
   <a href="https://discord.gg/TdhuXrbcA6">Discord</a>
 </p>
 
+> **Windows fork note.** This repository also carries the Windows-focused fork on `fork/windows-stability`, maintained from upstream commit `9a5a272`. Its Windows differences, removal and restore list, verification evidence and trade-offs live in [FORK/README.md](FORK/README.md). Upstream platforms keep their existing behavior.
+
 ![Ardia with pinned tabs in the sidebar and Wikipedia open to The Hay Wain](apps/site/src/assets/shots/window.webp)
 
 ## Install
