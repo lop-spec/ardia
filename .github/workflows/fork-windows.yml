@@ -85,6 +85,21 @@ jobs:
           cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- reader
           cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- release_notes
           cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- ntp_extras
+      - name: App control and sync tests
+        if: ${{ github.event_name == 'push' || inputs.mode == 'tests' || inputs.mode == 'checks' }}
+        shell: bash
+        run: |
+          cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- program_control
+          cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- control_protocol
+          cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- sync_engine
+      - name: UI sync and frame tests
+        if: ${{ github.event_name == 'push' || inputs.mode == 'tests' || inputs.mode == 'checks' }}
+        shell: bash
+        run: |
+          cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- settings_sync_platform_copy
+          cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- sync_sheets
+          cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- settings_extras
+          cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- launch_frames
       - name: GPUI native view and first-frame tests
         if: ${{ github.event_name == 'push' || inputs.mode == 'tests' || inputs.mode == 'checks' }}
         shell: bash
