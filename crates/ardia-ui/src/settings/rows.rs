@@ -190,6 +190,7 @@ pub enum When {
     GlobalShortcut,
     Haptics,
     KeepOnTop,
+    RemovedInWindowsFork,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -258,6 +259,9 @@ impl Row {
         match self.when {
             When::Unavailable => false,
             When::MacOnly => ardia_state::platform::Platform::current().is_mac(),
+            When::RemovedInWindowsFork => {
+                !ardia_state::platform::Platform::current().is_windows()
+            }
             When::GlassAvailable | When::Glass => crate::look::liquid_glass_available(),
             When::WebKitOffered | When::AutomaticEngine | When::WebKitInUse => system.webkit,
             When::NotDefaultBrowser => system.default_browser.is_some(),
@@ -334,7 +338,8 @@ impl Row {
             | When::OfficialAi
             | When::GlobalShortcut
             | When::Haptics
-            | When::KeepOnTop => true,
+            | When::KeepOnTop
+            | When::RemovedInWindowsFork => true,
             When::Sidebar => !top,
             When::TopTabs => top,
             When::Glass => settings.interface_style == InterfaceStyle::Glass,
@@ -774,10 +779,12 @@ pub const ROWS: &[Row] = &[
         .keys("theme theme colour theme color color gradient custom theme custom colour edit theme reset theme intensity pass-through blur noise grain direction tint"),
     row("profiles.containers", Profiles, "Containers", "Containers", Control::Custom(C::Containers))
         .explains("Containers keep site data separate within this profile. Tabs in a container share its cookies and sign-ins.")
-        .keys("container containers isolated site data separate cookies sign-ins accounts banking shopping work personal"),
+        .keys("container containers isolated site data separate cookies sign-ins accounts banking shopping work personal")
+        .when(When::RemovedInWindowsFork, ""),
     row("profiles.containerIndicator", Profiles, "Containers", "Tab indicator", Control::Custom(C::TabIndicator))
         .says("How a tab shows which container it belongs to.")
-        .keys("tab indicator container indicator tint lines glossy container color isolated site data"),
+        .keys("tab indicator container indicator tint lines glossy container color isolated site data")
+        .when(When::RemovedInWindowsFork, ""),
     row("profiles.passwordManager", Profiles, "Passwords and autofill", "Password manager", Control::Custom(C::PasswordManager))
         .says("Ardia's own, a plugin, or none for an extension.")
         .keys("password manager passwords app passkeys verification codes"),

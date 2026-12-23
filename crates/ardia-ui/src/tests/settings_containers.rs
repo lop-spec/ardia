@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ardia_state::ProfileId;
+use ardia_state::shortcuts::Platform;
 use ardia_state::windows::WindowKind;
 use gpui::{
     Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, WindowHandle, point, px,
@@ -91,10 +92,18 @@ fn command(cx: &mut TestAppContext, handle: WindowHandle<SettingsWindowView>, na
 
 #[gpui::test]
 fn the_four_default_containers_are_listed(cx: &mut TestAppContext) {
-    let (host, _, mut v) = settings(cx);
+    let (host, handle, mut v) = settings(cx);
     assert_eq!(names(&host), ["Personal", "Work", "Banking", "Shopping"]);
     let snapshot = host.store().snapshot();
     let found = snapshot.profile(profile(&host).as_str()).expect("profile");
+    if Platform::current().is_windows() {
+        for container in &found.containers {
+            let sel = format!("container:{}", container.id.as_str());
+            assert!(v.update(|w, _| w.debug_bounds(&sel)).is_none(), "{sel}");
+        }
+        assert!(handle.read_view(cx, |view, _| view.container_sheet.is_none()));
+        return;
+    }
     for container in &found.containers {
         let sel = format!("container:{}", container.id.as_str());
         scroll_to(&mut v, &sel);
@@ -105,6 +114,13 @@ fn the_four_default_containers_are_listed(cx: &mut TestAppContext) {
 #[gpui::test]
 fn adding_a_container_dispatches_create_with_a_trimmed_name(cx: &mut TestAppContext) {
     let (host, handle, mut v) = settings(cx);
+    if Platform::current().is_windows() {
+        command(cx, handle, "settings:containerAdd");
+        command(cx, handle, "settings:containerSave");
+        assert!(handle.read_view(cx, |view, _| view.container_sheet.is_none()));
+        assert_eq!(names(&host).len(), 4);
+        return;
+    }
     scroll_to(&mut v, "container-name-field");
     command(cx, handle, "settings:containerAdd");
     command(cx, handle, "settings:containerSave");
@@ -120,10 +136,20 @@ fn adding_a_container_dispatches_create_with_a_trimmed_name(cx: &mut TestAppCont
 
 #[gpui::test]
 fn removing_a_container_dispatches_delete(cx: &mut TestAppContext) {
-    let (host, _, mut v) = settings(cx);
+    let (host, handle, mut v) = settings(cx);
     let snapshot = host.store().snapshot();
     let found = snapshot.profile(profile(&host).as_str()).expect("profile");
     let victim = found.containers[1].id.as_str().to_owned();
+    if Platform::current().is_windows() {
+        let remove = format!("settings:containerRemove:{victim}");
+        handle.with_view(cx, |view, window, cx| {
+            view.run_container_command(&remove, window, cx)
+        });
+        cx.run_until_parked();
+        assert_eq!(names(&host).len(), 4);
+        assert!(handle.read_view(cx, |view, _| view.container_sheet.is_none()));
+        return;
+    }
     let sel = format!("container-remove:{victim}");
     scroll_to(&mut v, &sel);
     host.set_confirm_answer(false);
@@ -142,7 +168,15 @@ fn removing_a_container_dispatches_delete(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_tab_indicator_radio_patches_the_setting(cx: &mut TestAppContext) {
-    let (host, _, mut v) = settings(cx);
+    let (host, _handle, mut v) = settings(cx);
+    if Platform::current().is_windows() {
+        assert!(
+            v.update(|w, _| w.debug_bounds("card:profiles.containerIndicator:lines"))
+                .is_none()
+        );
+        let _ = host;
+        return;
+    }
     scroll_to(&mut v, "card:profiles.containerIndicator:lines");
     click(&mut v, "card:profiles.containerIndicator:lines");
     let value = host.store().snapshot().settings.container_indicator;
@@ -161,6 +195,11 @@ fn searching_for_container_finds_the_rows(cx: &mut TestAppContext) {
             .map(|row| row.id)
             .collect()
     });
+    if Platform::current().is_windows() {
+        assert!(!hits.contains(&"profiles.containers"), "{hits:?}");
+        assert!(!hits.contains(&"profiles.containerIndicator"), "{hits:?}");
+        return;
+    }
     assert!(hits.contains(&"profiles.containers"), "{hits:?}");
     assert!(hits.contains(&"profiles.containerIndicator"), "{hits:?}");
 }
@@ -195,6 +234,15 @@ fn clearing_a_container_asks_first_then_clears_only_that_container(cx: &mut Test
 #[gpui::test]
 fn typing_the_name_goes_on_after_the_icon_picker_closes(cx: &mut TestAppContext) {
     let (host, handle, mut v) = settings(cx);
+    if Platform::current().is_windows() {
+        command(cx, handle, "settings:containerAdd");
+        command(cx, handle, "settings:containerIcon");
+        command(cx, handle, "settings:containerIconClose");
+        command(cx, handle, "settings:containerSave");
+        assert!(handle.read_view(cx, |view, _| view.container_sheet.is_none()));
+        assert_eq!(names(&host).len(), 4);
+        return;
+    }
     scroll_to(&mut v, "container-name-field");
     command(cx, handle, "settings:containerAdd");
     command(cx, handle, "settings:containerIcon");

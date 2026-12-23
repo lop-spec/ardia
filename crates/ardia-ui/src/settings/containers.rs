@@ -340,6 +340,9 @@ impl SettingsWindowView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         if command == ADD {
             self.open_container_sheet(None, window, cx);
         } else if let Some(id) = command.strip_prefix(EDIT) {

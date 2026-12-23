@@ -522,7 +522,7 @@
     },
     "containerIndicator": {
       "macos": "implemented",
-      "windows": "tracked:#9792",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-sidebar-and-toolbar-layout",
       "android": "desktop-only:desktop-sidebar-and-toolbar-layout"

@@ -203,6 +203,20 @@ fn without_engine_support_only_a_container_tab_can_go_back_to_default(cx: &mut T
     remove_defaults(&browser, cx);
     let tab = browser.active();
     let bank = create(&browser, cx, &tab, "Bank");
+    if ardia_state::shortcuts::Platform::current().is_windows() {
+        browser.act(
+            cx,
+            Action::MoveTabToContainer {
+                tab: tab.clone(),
+                container: Some(bank),
+            },
+        );
+        let state = browser.state();
+        let listed = state.tab(tab.as_str()).expect("tab").clone();
+        assert!(container_entries_where(&state, &listed, false).is_empty());
+        assert!(container_entries_where(&state, &listed, true).is_empty());
+        return;
+    }
     let entries = |browser: &Browser| {
         let state = browser.state();
         let listed = state.tab(tab.as_str()).expect("tab").clone();

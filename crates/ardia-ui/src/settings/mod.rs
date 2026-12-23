@@ -1908,7 +1908,9 @@ impl SettingsWindowView {
                 }
             }
             other if other.starts_with(containers::COMMAND_PREFIX) => {
-                self.run_container_command(other, window, cx)
+                if !ardia_state::platform::Platform::current().is_windows() {
+                    self.run_container_command(other, window, cx)
+                }
             }
             "settings:cleanUpCustom" => self.open_clean_up_sheet(window, cx),
             "settings:cleanUpSave" => self.save_clean_up(window, cx),
@@ -2768,7 +2770,11 @@ impl SettingsWindowView {
             .when(self.rename_sheet.is_some(), |this| {
                 this.child(panes::rename_sheet(self))
             })
-            .children(containers::sheet(self))
+            .children(if ardia_state::platform::Platform::current().is_windows() {
+                Vec::new()
+            } else {
+                containers::sheet(self)
+            })
             .children(crate::window::caption_buttons::caption_buttons(
                 ardia_theme::layout::lights::SETTINGS_CENTER,
                 window_width,
