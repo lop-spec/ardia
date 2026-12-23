@@ -13,7 +13,7 @@ try {
   & (Join-Path $PSScriptRoot "automation-policy-install.ps1") -BackupDir $backup -PiExtensionDir $ext -PiVendorDir $vendor -DryRun | Out-Null
   $id = (Get-Content -Raw (Join-Path $repository "docs\automation-extension\id.txt")).Trim()
   $text = [System.IO.File]::ReadAllText((Join-Path $ext "pi-background-config.mjs"))
-  if ($text -notmatch ("extensionId: '" + $id + "'")) { throw "extension config was not rewritten" }
+  if ($text -ne $original) { throw "dry run modified the extension config" }
   $manifest = Get-Content -Raw (Join-Path $backup "restore-manifest.json") | ConvertFrom-Json
   if (-not $manifest.dryRun -or -not $manifest.completed -or @($manifest.piBackups).Count -ne 2) { throw "manifest mismatch" }
   $refused = $false

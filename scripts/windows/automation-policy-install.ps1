@@ -45,7 +45,7 @@ foreach ($config in $configs) {
   $copy = Join-Path $piBackupDir ("pi-background-config-" + $slot + ".mjs")
   Copy-Item -LiteralPath $config -Destination $copy -Force
   $rewritten = [System.Text.RegularExpressions.Regex]::Replace($text, "extensionId:\s*'[a-p]{32}'", ("extensionId: '" + $id + "'"), 1)
-  $planned += [ordered]@{ file = $config; backup = $copy; previousId = $previousId; rewritten = $rewritten }
+  $planned += [ordered]@{ file = $config; backup = $copy; previousId = $previousId; sha256 = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash.ToLowerInvariant(); rewritten = $rewritten }
 }
 
 $pairingBackups = @()
@@ -72,8 +72,9 @@ if (-not $DryRun) {
     if ($LASTEXITCODE -ne 0) { throw "automation-policy-install: reg export failed" }
   }
 }
+$settingsKeyExisted = [bool](Test-Path -LiteralPath $settingsKey)
 $previousValue = $null
-if (-not $DryRun -and (Test-Path -LiteralPath $settingsKey)) {
+if (-not $DryRun -and $settingsKeyExisted) {
   $existing = Get-ItemProperty -LiteralPath $settingsKey -Name $id -ErrorAction SilentlyContinue
   if ($existing) { $previousValue = [string]$existing.$id }
 }
@@ -81,9 +82,11 @@ $marker = [ordered]@{
   extensionId = $id
   mode = $Mode
   updateUrl = $updateUrl
+  policyRoot = $policyRoot
   policyKeyExisted = $existedBefore
+  settingsKeyExisted = $settingsKeyExisted
   previousValue = $previousValue
-  piBackups = @($planned | ForEach-Object { [ordered]@{ file = $_.file; backup = $_.backup; previousId = $_.previousId } })
+  piBackups = @($planned | ForEach-Object { [ordered]@{ file = $_.file; backup = $_.backup; previousId = $_.previousId; sha256 = $_.sha256 } })
   pairingBackups = @($pairingBackups)
   completed = $false
   dryRun = [bool]$DryRun
@@ -98,8 +101,10 @@ if (-not $DryRun) {
   Set-ItemProperty -Path $settingsKey -Name $id -Value $entry -Type String
 }
 
-foreach ($item in $planned) {
-  [System.IO.File]::WriteAllText($item.file, $item.rewritten, $utf8)
+if (-not $DryRun) {
+  foreach ($item in $planned) {
+    [System.IO.File]::WriteAllText($item.file, $item.rewritten, $utf8)
+  }
 }
 
 $marker.completed = $true

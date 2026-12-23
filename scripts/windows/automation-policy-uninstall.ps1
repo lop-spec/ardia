@@ -15,6 +15,8 @@ if ($id -notmatch '^[a-p]{32}$') { throw "automation-policy-uninstall: restore m
 
 $policyRoot = $PolicyRoot
 $settingsKey = Join-Path $policyRoot "ExtensionSettings"
+if ([string]$manifest.policyRoot -ne $policyRoot) { throw "automation-policy-uninstall: restore manifest policy root '$($manifest.policyRoot)' does not match '$policyRoot'" }
+if ([bool]$manifest.dryRun -ne [bool]$DryRun) { throw "automation-policy-uninstall: restore manifest dryRun=$($manifest.dryRun) does not match -DryRun=$([bool]$DryRun)" }
 
 if (-not $DryRun) {
   if ($null -ne $manifest.previousValue) {
@@ -25,17 +27,15 @@ if (-not $DryRun) {
     if (Test-Path -LiteralPath $settingsKey) {
       Remove-ItemProperty -LiteralPath $settingsKey -Name $id -ErrorAction SilentlyContinue
     }
-    if (-not $manifest.policyKeyExisted) {
-      if (Test-Path -LiteralPath $settingsKey) {
-        $remaining = @(Get-Item -LiteralPath $settingsKey | Select-Object -ExpandProperty Property)
-        $children = @(Get-ChildItem -LiteralPath $settingsKey)
-        if ($remaining.Count -eq 0 -and $children.Count -eq 0) { Remove-Item -LiteralPath $settingsKey -Force }
-      }
-      if (Test-Path -LiteralPath $policyRoot) {
-        $values = @(Get-Item -LiteralPath $policyRoot | Select-Object -ExpandProperty Property)
-        $children = @(Get-ChildItem -LiteralPath $policyRoot)
-        if ($values.Count -eq 0 -and $children.Count -eq 0) { Remove-Item -LiteralPath $policyRoot -Force }
-      }
+    if (-not $manifest.settingsKeyExisted -and (Test-Path -LiteralPath $settingsKey)) {
+      $remaining = @(Get-Item -LiteralPath $settingsKey | Select-Object -ExpandProperty Property)
+      $children = @(Get-ChildItem -LiteralPath $settingsKey)
+      if ($remaining.Count -eq 0 -and $children.Count -eq 0) { Remove-Item -LiteralPath $settingsKey -Force }
+    }
+    if (-not $manifest.policyKeyExisted -and (Test-Path -LiteralPath $policyRoot)) {
+      $values = @(Get-Item -LiteralPath $policyRoot | Select-Object -ExpandProperty Property)
+      $children = @(Get-ChildItem -LiteralPath $policyRoot)
+      if ($values.Count -eq 0 -and $children.Count -eq 0) { Remove-Item -LiteralPath $policyRoot -Force }
     }
   }
 }
@@ -43,19 +43,25 @@ if (-not $DryRun) {
 foreach ($entry in @($manifest.piBackups)) {
   if (-not $entry) { continue }
   if (-not (Test-Path -LiteralPath $entry.backup -PathType Leaf)) { throw "automation-policy-uninstall: backup '$($entry.backup)' is missing" }
-  Copy-Item -LiteralPath $entry.backup -Destination $entry.file -Force
-  $text = [System.IO.File]::ReadAllText($entry.file)
-  if ($text -notmatch ("extensionId:\s*'" + [regex]::Escape([string]$entry.previousId) + "'")) {
-    throw "automation-policy-uninstall: '$($entry.file)' was not restored to its previous extension id"
+  if (-not $DryRun) {
+    Copy-Item -LiteralPath $entry.backup -Destination $entry.file -Force
+    $hash = (Get-FileHash -LiteralPath $entry.file -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($hash -ne [string]$entry.sha256) { throw "automation-policy-uninstall: '$($entry.file)' differs from its backup after restore" }
+    $text = [System.IO.File]::ReadAllText($entry.file)
+    if ($text -notmatch ("extensionId:\s*'" + [regex]::Escape([string]$entry.previousId) + "'")) {
+      throw "automation-policy-uninstall: '$($entry.file)' was not restored to its previous extension id"
+    }
   }
 }
 
 foreach ($entry in @($manifest.pairingBackups)) {
   if (-not $entry) { continue }
   if (-not (Test-Path -LiteralPath $entry.backup -PathType Leaf)) { throw "automation-policy-uninstall: pairing backup '$($entry.backup)' is missing" }
-  Copy-Item -LiteralPath $entry.backup -Destination $entry.file -Force
-  $hash = (Get-FileHash -LiteralPath $entry.file -Algorithm SHA256).Hash.ToLowerInvariant()
-  if ($hash -ne [string]$entry.sha256) { throw "automation-policy-uninstall: pairing file '$($entry.file)' hash differs after restore" }
+  if (-not $DryRun) {
+    Copy-Item -LiteralPath $entry.backup -Destination $entry.file -Force
+    $hash = (Get-FileHash -LiteralPath $entry.file -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($hash -ne [string]$entry.sha256) { throw "automation-policy-uninstall: pairing file '$($entry.file)' hash differs after restore" }
+  }
 }
 
 if (-not $DryRun) {
