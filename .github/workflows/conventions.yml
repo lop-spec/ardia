@@ -109,7 +109,7 @@ jobs:
           (cd apps/dashboard && node --no-warnings --import ./test-resolve.mjs --test --test-concurrency=4 "src/**/*.test.ts")
           (cd apps/dashboard/pipeline && python3 -m unittest test_attention test_lead_metrics)
       - name: Tracked parity gaps point at open issues
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && !github.event.repository.fork
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

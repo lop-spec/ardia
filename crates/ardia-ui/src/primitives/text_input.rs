@@ -877,16 +877,12 @@ fn clipboard_text(cx: &mut App) -> Option<String> {
 }
 
 fn clipboard_text_for(window: &Window, cx: &mut App) -> Option<String> {
-    TextServices::get(cx)
-        .and_then(|services| services.pasteboard_text())
-        .or_else(|| {
-            let item = if window.is_window_active() {
-                cx.read_from_system_clipboard()
-            } else {
-                cx.read_from_clipboard()
-            };
-            item.as_ref().and_then(pasteboard_text)
-        })
+    let services = TextServices::get(cx).and_then(|services| services.pasteboard_text());
+    let item = window
+        .is_window_active()
+        .then(|| cx.read_from_system_clipboard())
+        .unwrap_or_else(|| cx.read_from_clipboard());
+    services.or_else(|| item.as_ref().and_then(pasteboard_text))
 }
 
 #[derive(Clone)]
@@ -6612,35 +6608,50 @@ mod tests {
 
     #[gpui::test]
     fn copying_and_pasting_in_an_active_window_share_the_system_clipboard(cx: &mut TestAppContext) {
-        let (input, cx) = field(cx, false);
-        cx.update(|window, cx| {
-            window.activate_window();
-            cx.isolate_clipboard();
-            cx.write_to_clipboard(ClipboardItem::new_string("private".into()));
-        });
-        cx.run_until_parked();
-        assert!(cx.update(|window, _| window.is_window_active()));
-        cx.simulate_input("hello");
-        cx.simulate_keystrokes("cmd-a cmd-c");
-        cx.run_until_parked();
-        assert_eq!(
-            cx.update(|_, cx| cx.read_from_system_clipboard())
-                .and_then(|item| item.text())
-                .as_deref(),
-            Some("hello")
-        );
-        assert_eq!(
-            cx.read_from_clipboard()
-                .and_then(|item| item.text())
-                .as_deref(),
-            Some("private")
-        );
-        cx.simulate_keystrokes("cmd-v");
-        cx.run_until_parked();
-        assert_eq!(
-            input.read_with(cx, |input, _| input.text().to_owned()),
-            "hello"
-        );
+        for (platform, select_all, copy, paste) in [
+            (
+                ardia_state::platform::Platform::Mac,
+                "cmd-a",
+                "cmd-c",
+                "cmd-v",
+            ),
+            (
+                ardia_state::platform::Platform::Windows,
+                "ctrl-a",
+                "ctrl-c",
+                "ctrl-v",
+            ),
+        ] {
+            let (input, cx) = field_on(cx, false, platform);
+            cx.update(|window, cx| {
+                window.activate_window();
+                cx.isolate_clipboard();
+                cx.write_to_clipboard(ClipboardItem::new_string("private".into()));
+            });
+            cx.run_until_parked();
+            assert!(cx.update(|window, _| window.is_window_active()));
+            cx.simulate_input("hello");
+            cx.simulate_keystrokes(&format!("{select_all} {copy}"));
+            cx.run_until_parked();
+            assert_eq!(
+                cx.update(|_, cx| cx.read_from_system_clipboard())
+                    .and_then(|item| item.text())
+                    .as_deref(),
+                Some("hello")
+            );
+            assert_eq!(
+                cx.read_from_clipboard()
+                    .and_then(|item| item.text())
+                    .as_deref(),
+                Some("private")
+            );
+            cx.simulate_keystrokes(paste);
+            cx.run_until_parked();
+            assert_eq!(
+                input.read_with(cx, |input, _| input.text().to_owned()),
+                "hello"
+            );
+        }
     }
 
     #[gpui::test]
