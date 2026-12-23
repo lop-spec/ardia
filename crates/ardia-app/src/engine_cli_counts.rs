@@ -131,6 +131,9 @@ static SEEN: LazyLock<Mutex<Seen>> = LazyLock::new(|| Mutex::new(Seen::default()
 static COORDINATOR: Mutex<Option<Weak<AppCoordinator>>> = Mutex::new(None);
 
 pub fn start(coordinator: &Arc<AppCoordinator>) {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return;
+    }
     watch(coordinator);
     if let Some(client) = ardia_telemetry::client() {
         client.every(FIRST_READ, Some(READ_EVERY), read_now);

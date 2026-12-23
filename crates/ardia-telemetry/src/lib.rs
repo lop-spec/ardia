@@ -60,16 +60,24 @@ pub fn test_endpoint(isolated: bool, value: Option<&str>) -> Option<String> {
 }
 
 pub fn start(config: Config) -> ClientSession {
-    start_with(config, None)
+    start_with_mode(config, None, false)
+}
+
+pub fn start_local(config: Config) -> ClientSession {
+    start_with_mode(config, None, true)
 }
 
 pub type LaunchProbe = Box<dyn FnOnce() -> Map<String, Value> + Send>;
 
 pub fn start_probing_launch(config: Config, probe: LaunchProbe) -> ClientSession {
-    start_with(config, Some(probe))
+    start_with_mode(config, Some(probe), false)
 }
 
-fn start_with(config: Config, probe: Option<LaunchProbe>) -> ClientSession {
+pub fn start_probing_launch_local(config: Config, probe: LaunchProbe) -> ClientSession {
+    start_with_mode(config, Some(probe), true)
+}
+
+fn start_with_mode(config: Config, probe: Option<LaunchProbe>, local: bool) -> ClientSession {
     STARTED_AT.store(ids::now_ms(), Ordering::Relaxed);
     COUNTS_SINCE.store(ids::now_ms(), Ordering::Relaxed);
     if !WATCHING.swap(true, Ordering::Relaxed) {
@@ -80,8 +88,12 @@ fn start_with(config: Config, probe: Option<LaunchProbe>) -> ClientSession {
     }
     let continuing = config.continuing;
     let launch_props = config.launch_props.clone();
-    let (client, session) = client::start(config);
-    if !continuing {
+    let (client, session) = if local {
+        client::start_local(config)
+    } else {
+        client::start(config)
+    };
+    if !continuing && !local {
         let consent = consent_now();
         match probe {
             Some(probe) => launch_events_later(&client, &session, launch_props, probe, consent),
@@ -134,8 +146,10 @@ fn launch_events_later(
 }
 
 pub fn schedule_hourly(client: &Client, first: Duration) {
-    client.every(first, Some(HOUR), || emit_usage(consent_now().as_ref()));
-    journeys::arm_if_needed();
+    if !client.is_local() {
+        client.every(first, Some(HOUR), || emit_usage(consent_now().as_ref()));
+        journeys::arm_if_needed();
+    }
     client.every_with_local_reading(first, Some(HOUR), |reading, queue_bytes, consent| {
         if let Some(client) = crate::client() {
             local_store_report(&client, &reading, queue_bytes, consent.as_ref());

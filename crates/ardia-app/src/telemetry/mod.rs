@@ -84,6 +84,7 @@ pub(crate) fn existing_install_for_daily(data_dir: &Path, has_saved_session: boo
 }
 
 pub fn start(data_dir: &Path, scratch: bool, has_saved_session: bool) {
+    let local = ardia_state::platform::Platform::current().is_windows();
     let info = app_info(scratch);
     let url = ardia_telemetry::test_endpoint(
         scratch,
@@ -91,7 +92,11 @@ pub fn start(data_dir: &Path, scratch: bool, has_saved_session: bool) {
             .ok()
             .as_deref(),
     );
-    let poster = Some(Arc::new(SharedNetPoster) as Arc<dyn Poster>);
+    let poster = if local {
+        None
+    } else {
+        Some(Arc::new(SharedNetPoster) as Arc<dyn Poster>)
+    };
     counts::register_source(webkit_counts);
     counts::register_source(|_| {
         let taken = crate::theme_preset_counts::take();
@@ -126,17 +131,25 @@ pub fn start(data_dir: &Path, scratch: bool, has_saved_session: bool) {
     };
     #[cfg(not(unix))]
     let launch_props = launch_props(recorded_engine_match().as_deref());
-    ardia_telemetry::start_probing_launch(
-        Config {
-            data_dir: data_dir.to_path_buf(),
-            info,
-            url,
-            poster,
-            continuing: false,
-            launch_props,
-        },
-        Box::new(crate::telemetry_events::hardware_props_after_first_window),
-    );
+    let config = Config {
+        data_dir: data_dir.to_path_buf(),
+        info,
+        url,
+        poster,
+        continuing: false,
+        launch_props,
+    };
+    if local {
+        ardia_telemetry::start_probing_launch_local(
+            config,
+            Box::new(crate::telemetry_events::hardware_props_after_first_window),
+        );
+    } else {
+        ardia_telemetry::start_probing_launch(
+            config,
+            Box::new(crate::telemetry_events::hardware_props_after_first_window),
+        );
+    }
     ardia_profile::set_freeze_details(
         crate::cli::current_app_version(),
         crate::telemetry_events::freeze_context,
@@ -144,7 +157,9 @@ pub fn start(data_dir: &Path, scratch: bool, has_saved_session: bool) {
     crate::webkit::telemetry::set_allowed(crate::counted::current_period().is_some());
     share_native_consent();
     ardia_telemetry::crash::install_panic_hook();
-    if let Some(client) = ardia_telemetry::client() {
+    if let Some(client) = ardia_telemetry::client()
+        && !local
+    {
         let existing = existing_install_for_daily(data_dir, has_saved_session);
         let channel = crate::updater::channel_for_reports();
         ardia_telemetry::daily::start_daily(client.clone(), existing, channel);

@@ -492,7 +492,9 @@ pub fn start(coordinator: &Arc<AppCoordinator>, unclean: bool) {
         coordinator.store(),
         process_start_ms().unwrap_or_else(|| STARTED_AT.load(Ordering::Relaxed)),
     );
-    send_top_apps_at_launch(coordinator);
+    if !ardia_state::platform::Platform::current().is_windows() {
+        send_top_apps_at_launch(coordinator);
+    }
     ardia_telemetry::consent::on_period_change(|| {
         let mut hangs = HANGS.lock();
         hangs.open = None;
@@ -513,11 +515,13 @@ pub fn start(coordinator: &Arc<AppCoordinator>, unclean: bool) {
         Some(ardia_telemetry::HOUR),
         report_native_crashes,
     );
-    client.every(
-        FIRST_MEMORY_SAMPLE,
-        Some(ardia_telemetry::HOUR),
-        sample_memory,
-    );
+    if !ardia_state::platform::Platform::current().is_windows() {
+        client.every(
+            FIRST_MEMORY_SAMPLE,
+            Some(ardia_telemetry::HOUR),
+            sample_memory,
+        );
+    }
 }
 
 #[cfg(test)]

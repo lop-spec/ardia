@@ -63,6 +63,9 @@ impl SettingsSnapshot {
 }
 
 pub fn start(store: &BrowserStore, _data_dir: &Path) -> Vec<Subscription> {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return Vec::new();
+    }
     ardia_ui::press_telemetry::start();
     *LATEST.lock() = Some(SettingsSnapshot::from_state(&store.snapshot()));
     let watch = store.subscribe(

@@ -334,7 +334,11 @@ pub fn build_payload(draft: &ReportDraft, ctx: &PayloadContext) -> Value {
         "channel": ctx.channel,
         "os_version": ctx.os_version,
         "arch": ctx.arch,
-        "watch_days": watch_days(draft, ctx.sharing),
+        "watch_days": if ardia_state::platform::Platform::current().is_windows() {
+            0
+        } else {
+            watch_days(draft, ctx.sharing)
+        },
         "diagnostics": Value::Object(cap_diagnostics(&ctx.diagnostics)),
         "attachments": ctx.files.iter().map(|f| json!({"name": f.name, "bytes": f.bytes, "type": f.kind})).collect::<Vec<_>>(),
     });

@@ -792,10 +792,11 @@ impl ReportHub {
                 }
                 let page = self.page_address(&window);
                 let private_window = self.window_is_private(&window);
-                let sharing = self
-                    .data_dir
-                    .as_deref()
-                    .is_some_and(crate::ntp_extras::sharing);
+                let sharing = !ardia_state::platform::Platform::current().is_windows()
+                    && self
+                        .data_dir
+                        .as_deref()
+                        .is_some_and(crate::ntp_extras::sharing);
                 self.set(|v| {
                     v.sharing = sharing;
                     v.window = Some(window);
@@ -1242,7 +1243,11 @@ impl ReportHub {
                 };
                 let resumed = resume.is_some();
                 let result = uploader.send(&payload, &files, resume);
-                let days = watch_days(&view.draft, view.sharing);
+                let days = if ardia_state::platform::Platform::current().is_windows() {
+                    0
+                } else {
+                    watch_days(&view.draft, view.sharing)
+                };
                 let mut committed = false;
                 if let UploadState::Sent(sent) = &result {
                     let shown = anonymous_identity(&id);
@@ -1267,6 +1272,7 @@ impl ReportHub {
                 if let UploadState::Sent(sent) = &result
                     && committed
                     && days > 0
+                    && !ardia_state::platform::Platform::current().is_windows()
                     && let Some(client) = ardia_telemetry::client()
                 {
                     client.start_watch(&sent.id, days);
@@ -1827,6 +1833,12 @@ mod tests {
         hub.command(ReportCommand::Send);
         hub.settle();
         let sent = hub.view().sent.clone().expect("sent");
+        if ardia_state::platform::Platform::current().is_windows() {
+            assert!(sent.watch_until.is_none());
+            assert!(!started.client.is_sharing());
+            assert!(started.client.watch_status().is_none());
+            return;
+        }
         assert!(sent.watch_until.is_some());
         let (report, _, turned_on) = started.client.watch_status().expect("the watch started");
         assert_eq!(report, "FB-31");

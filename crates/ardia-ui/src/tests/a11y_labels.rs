@@ -285,14 +285,14 @@ fn settings_navigation_exposes_selection_and_accepts_accessibility_presses(
 #[gpui::test]
 fn general_settings_toggles_carry_their_row_titles(cx: &mut TestAppContext) {
     let tree = settings_pane(cx, Pane::General);
-    assert_spoken(
-        &tree,
-        &[
-            (Role::Switch, "Separate folder for each profile"),
-            (Role::Switch, "Ask where to save each file"),
-            (Role::Switch, crate::settings::data::SHARING_TOGGLE),
-        ],
-    );
+    let mut expected = vec![
+        (Role::Switch, "Separate folder for each profile"),
+        (Role::Switch, "Ask where to save each file"),
+    ];
+    if !ardia_state::platform::Platform::current().is_windows() {
+        expected.push((Role::Switch, crate::settings::data::SHARING_TOGGLE));
+    }
+    assert_spoken(&tree, &expected);
 }
 
 #[gpui::test]

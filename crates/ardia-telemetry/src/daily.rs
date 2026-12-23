@@ -183,6 +183,9 @@ pub fn send_daily_ping(
     channel: Option<&str>,
     now: i64,
 ) -> DailyResult {
+    if client.is_local() {
+        return DailyResult::Already;
+    }
     let dir = client.data_dir();
     let info = client.info();
     let today = utc_day(now);
@@ -231,6 +234,9 @@ pub fn start_daily(
     existing_install: bool,
     channel: impl Fn() -> Option<&'static str> + Send + 'static,
 ) {
+    if client.is_local() {
+        return;
+    }
     let scope = crate::scope::Carried::here();
     let _ = std::thread::Builder::new()
         .name("ardia-telemetry-daily".into())
