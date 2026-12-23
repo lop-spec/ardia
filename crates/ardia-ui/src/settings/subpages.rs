@@ -2612,7 +2612,7 @@ pub fn run(
             }) = &view.sub.sheet
                 && unlocked(view, opener)
             {
-                cx.write_to_clipboard(ClipboardItem::new_string(secret.clone()));
+                cx.write_to_clipboard_for_window(window, ClipboardItem::new_string(secret.clone()));
             }
         }
         "pwEdit" => {
@@ -2729,7 +2729,7 @@ pub fn run(
                 .chars()
                 .filter(char::is_ascii_digit)
                 .collect();
-            cx.write_to_clipboard(ClipboardItem::new_string(digits));
+            cx.write_to_clipboard_for_window(window, ClipboardItem::new_string(digits));
         }
         "siteReset" => {
             if let Some(Detail::Site(origin)) = view.sub.detail.clone() {
