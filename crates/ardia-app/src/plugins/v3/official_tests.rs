@@ -323,7 +323,10 @@ pub fn migration_app(bench: &mut Bench) -> Arc<crate::coordinator::AppCoordinato
     let app = crate::coordinator::AppCoordinator::new(
         Arc::new(store),
         Arc::new(engine),
-        crate::CoordinatorConfig::default(),
+        crate::CoordinatorConfig {
+            scratch: true,
+            ..Default::default()
+        },
     );
     let catalog = bench.manager.official_catalog();
     bench.manager = super::super::create(&app, &bench.data, true);

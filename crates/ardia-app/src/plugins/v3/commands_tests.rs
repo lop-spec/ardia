@@ -166,8 +166,14 @@ fn control_app(manager: &Arc<Manager>) -> Arc<crate::coordinator::AppCoordinator
     ));
     let engine: Arc<dyn ardia_engine::BrowserEngine> =
         Arc::new(ardia_engine::MockBrowserEngine::started());
-    let app =
-        crate::coordinator::AppCoordinator::new(store, engine, crate::CoordinatorConfig::default());
+    let app = crate::coordinator::AppCoordinator::new(
+        store,
+        engine,
+        crate::CoordinatorConfig {
+            scratch: true,
+            ..Default::default()
+        },
+    );
     *app.plugins_v3.lock() = Some(Arc::clone(manager));
     app
 }
