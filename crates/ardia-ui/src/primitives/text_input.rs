@@ -6576,6 +6576,39 @@ mod tests {
     }
 
     #[gpui::test]
+    fn copying_from_an_inactive_window_keeps_the_private_clipboard(cx: &mut TestAppContext) {
+        let (input, cx) = field(cx, false);
+        cx.update(|window, cx| {
+            window.activate_window();
+            cx.write_to_clipboard(ClipboardItem::new_string("shared".into()));
+            cx.isolate_clipboard();
+            cx.write_to_clipboard(ClipboardItem::new_string("private".into()));
+        });
+        input.update_in(cx, |input, window, cx| {
+            input.set_text("hello", false, cx);
+            input.select_all(&SelectAll, window, cx);
+        });
+        cx.deactivate_window();
+        input.update_in(cx, |input, window, cx| {
+            assert!(input.copy_selection(window, cx));
+        });
+        let platform = cx.update(|_, cx| cx.platform.clone());
+        assert_eq!(
+            platform
+                .read_from_clipboard()
+                .and_then(|item| item.text())
+                .as_deref(),
+            Some("shared")
+        );
+        assert_eq!(
+            cx.read_from_clipboard()
+                .and_then(|item| item.text())
+                .as_deref(),
+            Some("hello")
+        );
+    }
+
+    #[gpui::test]
     fn copying_and_pasting_in_an_active_window_share_the_system_clipboard(cx: &mut TestAppContext) {
         let (input, cx) = field(cx, false);
         cx.update(|window, cx| {

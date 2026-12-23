@@ -102,6 +102,7 @@ jobs:
           cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- settings_extras
           cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- launch_frames
           cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- copying_and_pasting_in_an_active_window
+          cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- copying_from_an_inactive_window
       - name: GPUI native view and first-frame tests
         if: ${{ github.event_name == 'push' || inputs.mode == 'tests' || inputs.mode == 'checks' }}
         shell: bash
