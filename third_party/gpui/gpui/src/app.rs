@@ -2340,8 +2340,8 @@ impl App {
     }
 
     #[allow(missing_docs)]
-    pub fn share_clipboard(&mut self) {
-        self.private_clipboard = None;
+    pub fn write_to_system_clipboard(&self, item: ClipboardItem) {
+        self.platform.write_to_clipboard(item);
     }
 
     /// Reads data from the platform clipboard.
@@ -4642,15 +4642,16 @@ mod test {
     }
 
     #[gpui::test]
-    fn sharing_the_clipboard_reaches_the_platform_again(cx: &mut TestAppContext) {
+    fn writing_to_the_system_clipboard_ignores_private_isolation(cx: &mut TestAppContext) {
         let item = |text: &str| ClipboardItem::new_string(text.into());
         cx.update(|cx| cx.write_to_clipboard(item("shared")));
         cx.update(|cx| cx.isolate_clipboard());
         cx.update(|cx| cx.write_to_clipboard(item("private")));
-        cx.update(|cx| cx.share_clipboard());
-        assert_eq!(cx.read_from_clipboard(), Some(item("shared")));
-        cx.update(|cx| cx.write_to_clipboard(item("public")));
-        assert_eq!(cx.read_from_clipboard(), Some(item("public")));
+        cx.update(|cx| cx.write_to_system_clipboard(item("public")));
+        assert_eq!(cx.read_from_clipboard(), Some(item("private")));
+        let platform = cx.update(|cx| cx.platform.clone());
+        let text = platform.read_from_clipboard().and_then(|item| item.text());
+        assert_eq!(text.as_deref(), Some("public"));
     }
 
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]

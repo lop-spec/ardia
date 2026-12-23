@@ -107,6 +107,8 @@ jobs:
         run: |
           cargo test --locked -p gpui --lib --config 'build.rustc-wrapper=""' -- a_native_view_keeps_the_role
           cargo test --locked -p gpui --lib --config 'build.rustc-wrapper=""' -- first_frame_presented
+          cargo test --locked -p gpui --lib --config 'build.rustc-wrapper=""' -- clipboard
+          cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- text_services
 
   build:
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'release-build' || inputs.mode == 'ci-package-build') }}

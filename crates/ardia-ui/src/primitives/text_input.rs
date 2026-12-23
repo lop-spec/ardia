@@ -1070,7 +1070,7 @@ impl TextInput {
         select_home(SelectHome) => this.select_to(this.line_start(), cx);
         select_end(SelectEnd) => this.select_to(this.line_end(), cx);
         select_all(SelectAll) => this.select_all_text(cx);
-        copy(Copy) => this.copy_selection(cx);
+        copy(Copy, window) => this.copy_selection(window, cx);
         paste(Paste, window) => this.paste_clipboard(window, cx);
         submit(Submit) => this.press_return(SubmitKind::Plain, cx);
         submit_alternate(SubmitAlternate) => this.press_return(SubmitKind::Alternate, cx);
@@ -2212,7 +2212,7 @@ impl TextInput {
         self.move_to(to, cx);
     }
 
-    pub fn copy_selection(&mut self, cx: &mut Context<Self>) -> bool {
+    pub fn copy_selection(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
         if self.options.secure {
             return false;
         }
@@ -2227,7 +2227,12 @@ impl TextInput {
                     (self.granularity == Step::Word).then(|| selected.clone()),
                     cx,
                 );
-                cx.write_to_clipboard(ClipboardItem::new_string(selected));
+                let item = ClipboardItem::new_string(selected);
+                if window.is_window_active() {
+                    cx.write_to_system_clipboard(item);
+                } else {
+                    cx.write_to_clipboard(item);
+                }
                 true
             }
             None => false,
@@ -2270,8 +2275,8 @@ impl TextInput {
         cx.notify();
     }
 
-    fn cut(&mut self, _: &Cut, _: &mut Window, cx: &mut Context<Self>) {
-        if self.copy_selection(cx) {
+    fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
+        if self.copy_selection(window, cx) {
             self.delete_selection(cx);
         }
     }
