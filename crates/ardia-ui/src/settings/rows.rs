@@ -5,7 +5,7 @@ mod little_ardia;
 use crate::host::ProfileFlagKind as Flag;
 use crate::host::UtilityWindowKind;
 use crate::primitives::icons::Icon;
-use ardia_state::settings::{OnLaunch, Settings};
+use ardia_state::settings::Settings;
 
 #[cfg(test)]
 use std::collections::HashSet;
