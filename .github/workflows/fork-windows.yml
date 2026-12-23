@@ -109,6 +109,7 @@ jobs:
         run: |
           cargo test --locked -p gpui --lib --config 'build.rustc-wrapper=""' -- a_native_view_keeps_the_role
           cargo test --locked -p gpui --lib --config 'build.rustc-wrapper=""' -- first_frame_presented
+          cargo test --locked -p ardia-engine --lib --config 'build.rustc-wrapper=""' -- test_gate_snapshot
           cargo test --locked -p gpui --lib --config 'build.rustc-wrapper=""' -- clipboard
           cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- text_services
 
