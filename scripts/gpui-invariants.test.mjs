@@ -2536,7 +2536,7 @@ test("sidebar headers and tab strips take full screen from the live window frame
   assert.deepEqual(stale, [], "use c.layout.window_frame instead of persisted full screen state");
 });
 
-const drawsCaptionButtons = /caption_buttons::(?:caption_buttons|window_controls|window_controls_at|strip_peek_window_controls|corner_captions)\(/;
+const drawsCaptionButtons = /(?:caption_buttons::(?:caption_buttons|window_controls|window_controls_at|strip_peek_window_controls|corner_captions)|caption_fork::settings_buttons)\(/;
 
 test("a server decoration alone never decides who supplies Linux window buttons", () => {
   const source = maskLiterals(production(read(`${ui}/window/caption_buttons.rs`)));
@@ -2551,7 +2551,7 @@ test("a server decoration alone never decides who supplies Linux window buttons"
 });
 
 test("every UI window that draws caption buttons redraws when the desktop's button layout changes", () => {
-  const drawing = rust(ui).filter((path) => !path.endsWith("/window/caption_buttons.rs") && drawsCaptionButtons.test(production(read(path))));
+  const drawing = rust(ui).filter((path) => !path.endsWith("/window/caption_buttons.rs") && !path.endsWith("/window/caption_fork.rs") && drawsCaptionButtons.test(production(read(path))));
   assert.ok(drawing.length >= 3, `expected the browser, Settings and Little Ardia windows to draw caption buttons, found ${drawing}`);
   const deaf = drawing.filter((path) => !/\.observe_button_layout_changed\(/.test(production(read(path))));
   assert.deepEqual(deaf, []);
