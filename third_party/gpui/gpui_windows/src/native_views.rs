@@ -17,7 +17,7 @@ use windows::{
         Foundation::*,
         Graphics::Gdi::*,
         System::Threading::GetCurrentThreadId,
-        UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+        UI::{HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
     core::*,
 };
@@ -718,10 +718,10 @@ fn release_hosted_view(attached: AttachedView) {
 fn set_hosted_region(view: HWND, width: i32, height: i32, corners: Corners<Pixels>, scale: f32) {
     let radius = corners
         .top_left
-        .0
-        .max(corners.top_right.0)
-        .max(corners.bottom_right.0)
-        .max(corners.bottom_left.0)
+        .as_f32()
+        .max(corners.top_right.as_f32())
+        .max(corners.bottom_right.as_f32())
+        .max(corners.bottom_left.as_f32())
         * scale;
     unsafe {
         if radius <= 0.5 {
