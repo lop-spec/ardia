@@ -380,22 +380,7 @@ impl NativeViews {
             if shown_order.contains(&native_view.id) {
                 continue;
             }
-            let role = self
-                .views
-                .borrow()
-                .iter()
-                .find(|attached| attached.id == native_view.id)
-                .map(|attached| attached.role);
-            let Some(role) = role else {
-                continue;
-            };
-            let shown = match role {
-                NativeViewRole::Embedded => true,
-                NativeViewRole::HostedPopup => native_view.opacity > 0.0,
-            };
-            if shown
-                && let Some(placement) = NativeViewPlacement::new(native_view, i32::saturating_sub)
-            {
+            if let Some(placement) = NativeViewPlacement::new(native_view, i32::saturating_sub) {
                 shown_order.push(native_view.id);
                 placements.push((native_view.id, placement));
             }
