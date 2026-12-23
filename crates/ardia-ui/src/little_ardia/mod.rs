@@ -47,7 +47,8 @@ pub use extensions::field_anchor;
 use extensions::{bar_profile, field_trailing};
 use small_chrome::{
     NAV_CENTER_PAST_ZOOM, SMALL_BAR_BUTTON, SMALL_BAR_GAP, SMALL_FIELD_GAP, SMALL_FIELD_HEIGHT,
-    SmallButton, TRAFFIC_LIGHT_PITCH, bar_trailing, captions_trailing, page_label, small_button,
+    SMALL_INSET, SmallButton, TRAFFIC_LIGHT_PITCH, bar_trailing, captions_trailing, page_label,
+    small_button,
 };
 
 pub(crate) const WINDOW_TITLE: &str = "Little Ardia";
