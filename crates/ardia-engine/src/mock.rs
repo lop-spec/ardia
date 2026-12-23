@@ -1153,6 +1153,10 @@ impl MockBrowserEngine {
 }
 
 impl BrowserEngine for MockBrowserEngine {
+    fn host_is_test_instance(&self) -> bool {
+        true
+    }
+
     fn backend(&self) -> EngineBackend {
         *self.reported_backend.read()
     }
