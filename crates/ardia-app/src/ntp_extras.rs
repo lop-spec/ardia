@@ -117,6 +117,11 @@ pub fn extras(dir: &Path) -> NtpExtras {
 }
 
 pub fn change(dir: &Path, change: NtpExtrasChange) {
+    if ardia_state::platform::Platform::current().is_windows()
+        && !matches!(change, NtpExtrasChange::ReleaseNotesRetired)
+    {
+        return;
+    }
     let shown = store(dir);
     match change {
         NtpExtrasChange::CheckInFeedback | NtpExtrasChange::CheckInDismissed => {
