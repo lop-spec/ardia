@@ -67,6 +67,51 @@ try {
     if (Test-Path -LiteralPath $policyTestRoot) { Remove-Item -LiteralPath $policyTestRoot -Recurse -Force -ErrorAction SilentlyContinue }
   }
 
+  $root2 = "HKCU:\Software\ArdiaForkPolicyTest-" + [guid]::NewGuid().ToString("N")
+  $root3 = "HKCU:\Software\ArdiaForkPolicyTest-" + [guid]::NewGuid().ToString("N")
+  $root4 = "HKCU:\Software\ArdiaForkPolicyTest-" + [guid]::NewGuid().ToString("N")
+  try {
+    New-Item -Path $root2 -Force | Out-Null
+    $backup3 = Join-Path $root "backup-parent-only"
+    & (Join-Path $PSScriptRoot "automation-policy-install.ps1") -BackupDir $backup3 -PolicyRoot $root2 | Out-Null
+    if (-not (Test-Path -LiteralPath (Join-Path $root2 "ExtensionSettings"))) { throw "install did not create ExtensionSettings under existing parent" }
+    & (Join-Path $PSScriptRoot "automation-policy-uninstall.ps1") -BackupDir $backup3 -PolicyRoot $root2 | Out-Null
+    if (-not (Test-Path -LiteralPath $root2)) { throw "uninstall removed a parent policy key that existed before" }
+    if (Test-Path -LiteralPath (Join-Path $root2 "ExtensionSettings")) { throw "uninstall left a logically created ExtensionSettings subkey" }
+
+    $mismatch = $false
+    try { & (Join-Path $PSScriptRoot "automation-policy-uninstall.ps1") -BackupDir $backup2 -PolicyRoot "HKCU:\Software\ArdiaForkPolicyOther" 2>$null | Out-Null } catch { $mismatch = $true }
+    if (-not $mismatch) { throw "uninstall accepted a mismatched policy root" }
+    $modeMismatch = $false
+    try { & (Join-Path $PSScriptRoot "automation-policy-uninstall.ps1") -BackupDir $backup2 -PolicyRoot $policyTestRoot -DryRun 2>$null | Out-Null } catch { $modeMismatch = $true }
+    if (-not $modeMismatch) { throw "uninstall accepted a dry-run/real mode mismatch" }
+
+    New-Item -Path (Join-Path $root3 "ExtensionSettings") -Force | Out-Null
+    Set-ItemProperty -Path (Join-Path $root3 "ExtensionSettings") -Name $id -Value $originalValue -Type String
+    $pairingDry = Join-Path $root "pairing-dry.json"
+    [System.IO.File]::WriteAllText($pairingDry, "dry-pairing`n")
+    $backupDry = Join-Path $root "backup-dry-check"
+    & (Join-Path $PSScriptRoot "automation-policy-install.ps1") -BackupDir $backupDry -PiExtensionDir $ext -PiVendorDir $vendor -PiPairingFile @($pairingDry) -PolicyRoot $root3 -DryRun | Out-Null
+    if ((Get-ItemProperty -LiteralPath (Join-Path $root3 "ExtensionSettings") -Name $id).$id -ne $originalValue) { throw "dry run changed the registry" }
+    if ([System.IO.File]::ReadAllText($pairingDry) -ne "dry-pairing`n") { throw "dry run changed the pairing file" }
+
+    New-Item -Path (Join-Path $root4 "ExtensionSettings") -Force | Out-Null
+    $backup4 = Join-Path $root "backup-corrupt"
+    & (Join-Path $PSScriptRoot "automation-policy-install.ps1") -BackupDir $backup4 -PiExtensionDir $ext -PiVendorDir $vendor -PolicyRoot $root4 | Out-Null
+    $m4 = Get-Content -Raw (Join-Path $backup4 "restore-manifest.json") | ConvertFrom-Json
+    $piBackup = @($m4.piBackups)[0].backup
+    [System.IO.File]::WriteAllText($piBackup, "corrupted")
+    $corrupt = $false
+    try { & (Join-Path $PSScriptRoot "automation-policy-uninstall.ps1") -BackupDir $backup4 -PolicyRoot $root4 2>$null | Out-Null } catch { $corrupt = $true }
+    if (-not $corrupt) { throw "uninstall accepted a corrupted config backup" }
+    Remove-Item -LiteralPath $piBackup -Force
+    $missingBackup = $false
+    try { & (Join-Path $PSScriptRoot "automation-policy-uninstall.ps1") -BackupDir $backup4 -PolicyRoot $root4 2>$null | Out-Null } catch { $missingBackup = $true }
+    if (-not $missingBackup) { throw "uninstall accepted a missing config backup" }
+  } finally {
+    foreach ($r in @($root2, $root3, $root4)) { if (Test-Path -LiteralPath $r) { Remove-Item -LiteralPath $r -Recurse -Force -ErrorAction SilentlyContinue } }
+  }
+
   Write-Output "automation-policy test: PASS"
 } finally {
   if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
