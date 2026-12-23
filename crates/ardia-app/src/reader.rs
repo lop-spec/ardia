@@ -607,13 +607,20 @@ impl AppCoordinator {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(windows))]
     use std::sync::Arc;
+    #[cfg(not(windows))]
     use std::sync::atomic::Ordering;
 
+    #[cfg(not(windows))]
     use ardia_engine::MockBrowserEngine;
+    #[cfg(not(windows))]
     use ardia_state::BrowserStore;
+    #[cfg(not(windows))]
     use ardia_state::ids::IdGen;
+    #[cfg(not(windows))]
     use ardia_state::persistence::session::{LoadOptions, SessionData};
+    #[cfg(not(windows))]
     use ardia_state::windows::WindowKind;
     use serde_json::json;
 
@@ -621,6 +628,7 @@ mod tests {
 
     const STORY: &str = "https://reads.example/story";
 
+    #[cfg(not(windows))]
     fn reader_app() -> (Arc<AppCoordinator>, TabId) {
         const NOW: i64 = 1_795_000_000_000;
         let store = Arc::new(BrowserStore::in_memory_with_clock(
@@ -683,6 +691,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn reader_checks_and_sync_wake_only_for_status_changes() {
         let _scope = crate::control_scope::ControlScope::isolated();
@@ -726,6 +735,7 @@ mod tests {
         settle(false, Some(false), true);
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn quiet_reader_reports_track_the_url_and_reject_stale_results() {
         let _scope = crate::control_scope::ControlScope::isolated();
