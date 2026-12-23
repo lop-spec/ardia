@@ -182,6 +182,20 @@ impl SettingsDestination {
 
     pub fn from_section(section: &str, profile: Option<ProfileId>) -> Option<Self> {
         let lower = section.to_lowercase();
+        if ardia_state::platform::Platform::current().is_windows()
+            && matches!(
+                lower.as_str(),
+                "sync"
+                    | "syncsetup"
+                    | "automations"
+                    | "airtraffic"
+                    | "livefolders"
+                    | "calendar"
+                    | "plugins"
+            )
+        {
+            return None;
+        }
         if let Some(page) = super::navigation::Preferences::ALL
             .into_iter()
             .find(|page| page.key().eq_ignore_ascii_case(section))
@@ -261,7 +275,8 @@ impl SettingsDestination {
                 Some(section) => Some(Self::from_section(section, profile)?),
                 None => None,
             },
-            Command::ManagePlugins => Some(Self::pane(Pane::Plugins)),
+            Command::ManagePlugins => (!ardia_state::platform::Platform::current().is_windows())
+                .then(|| Self::pane(Pane::Plugins)),
             Command::KeyboardShortcuts => Some(Self::pane(Pane::Shortcuts)),
             Command::ManageExtensions => Some(SettingsDestination {
                 reveal: Some(EXTENSIONS_ROW),

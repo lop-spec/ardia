@@ -77,6 +77,9 @@ impl SyncInit {
 }
 
 pub fn engine(coordinator: &AppCoordinator) -> Option<Arc<SyncEngine>> {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return None;
+    }
     if let Some(engine) = running(coordinator) {
         return Some(engine);
     }
@@ -88,6 +91,10 @@ pub fn when_ready(
     coordinator: &AppCoordinator,
     then: impl FnOnce(Option<Arc<SyncEngine>>) + Send + 'static,
 ) {
+    if ardia_state::platform::Platform::current().is_windows() {
+        then(None);
+        return;
+    }
     if !can_build(coordinator) && running(coordinator).is_none() {
         then(None);
         return;
@@ -109,6 +116,9 @@ pub fn when_ready(
 }
 
 pub fn choose_then(coordinator: &AppCoordinator, choice: SyncChoice, ack: Option<ChoiceAck>) {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return;
+    }
     let held = HeldChoice { choice, ack };
     let direct = {
         let mut bridge = coordinator.bridge.lock();
@@ -260,8 +270,14 @@ fn preview_choices(coordinator: &AppCoordinator, status: &mut SyncStatus) {
     }
 }
 
+pub fn disabled() -> bool {
+    ardia_state::platform::Platform::current().is_windows()
+}
+
 pub(crate) fn can_build(coordinator: &AppCoordinator) -> bool {
-    !coordinator.is_shutting_down() && coordinator.config.data_dir.is_some()
+    !ardia_state::platform::Platform::current().is_windows()
+        && !coordinator.is_shutting_down()
+        && coordinator.config.data_dir.is_some()
 }
 
 fn warm(coordinator: &AppCoordinator) {
@@ -390,6 +406,9 @@ pub fn shutdown_saving_choices_by(
     deadline: std::time::Instant,
 ) -> ardia_state::settled::Settled {
     use ardia_state::settled::Settled;
+    if ardia_state::platform::Platform::current().is_windows() {
+        return Settled::DONE;
+    }
     let (cold_start, drain_save, folder_watcher) = {
         let mut bridge = coordinator.bridge.lock();
         bridge.sync_init.closed = true;
@@ -519,6 +538,9 @@ fn watch_store(coordinator: &AppCoordinator, engine: &Arc<SyncEngine>) {
 }
 
 pub fn status(coordinator: &AppCoordinator) -> SyncStatus {
+    if disabled() {
+        return SyncStatus::default();
+    }
     let mut base = coordinator.bridge.lock().sync_status.clone();
     if let Some(shared) = shared_folders(coordinator) {
         base.shared_folders = shared.statuses();
@@ -602,6 +624,11 @@ pub fn status(coordinator: &AppCoordinator) -> SyncStatus {
 }
 
 pub fn action(coordinator: &AppCoordinator, action: SyncAction) -> SyncReply {
+    if disabled() {
+        return ardia_ui::sync_api::answered(ardia_ui::sync_api::SyncAnswer::Failed(
+            "Sync is disabled in the Windows fork".to_owned(),
+        ));
+    }
     if matches!(action, SyncAction::Stop { .. }) {
         let held = {
             let mut bridge = coordinator.bridge.lock();

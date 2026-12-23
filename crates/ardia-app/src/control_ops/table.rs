@@ -66,6 +66,17 @@ impl SocketMethod {
     }
 
     pub fn checked(&self, params: &Value) -> Result<(), ControlError> {
+        if ardia_state::platform::Platform::current().is_windows()
+            && matches!(
+                self.area(),
+                "sync" | "sharedFolders" | "live" | "airTraffic"
+            )
+        {
+            return Err(bad(format!(
+                "{} is disabled in the Windows fork",
+                self.name
+            )));
+        }
         static EMPTY_OBJECT: LazyLock<Value> = LazyLock::new(|| json!({}));
         let params = if params.is_null() {
             &*EMPTY_OBJECT

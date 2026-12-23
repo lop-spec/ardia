@@ -407,7 +407,11 @@ impl AppCoordinator {
             let tally = batch.tallies.entry("linkRules").or_default();
             match routing {
                 Ok(routing) => {
-                    let r = self.import_arc_routing(&routing, &homes);
+                    let r = if ardia_state::platform::Platform::current().is_windows() {
+                        crate::import_apply::RoutingImported::default()
+                    } else {
+                        self.import_arc_routing(&routing, &homes)
+                    };
                     tally.done += r.rules;
                     routed = Some(r);
                 }

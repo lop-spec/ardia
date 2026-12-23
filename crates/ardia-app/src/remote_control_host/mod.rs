@@ -524,6 +524,9 @@ fn handle_relay_message(
 
 impl AppCoordinator {
     pub(crate) fn sync_remote_control_host(&self) {
+        if self.control_forbidden_on_windows() {
+            return;
+        }
         ensure_loaded(self);
         let settings = self.store().snapshot().settings.clone();
         let active = settings.cli_control && settings.cli_remote_control;

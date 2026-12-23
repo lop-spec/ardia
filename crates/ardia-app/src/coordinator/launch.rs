@@ -35,6 +35,13 @@ impl AppCoordinator {
         loading: Option<std::thread::JoinHandle<Launch>>,
     ) {
         let started = std::time::Instant::now();
+        if ardia_state::platform::Platform::current().is_windows() {
+            let config_dir = crate::plugins::folders::config_dir_for(data_dir, scratch);
+            crate::control_events::record_launch(&self.store().snapshot());
+            crate::config_problems::start(self);
+            crate::config_theme::start(self, config_dir);
+            return;
+        }
         crate::plugins::after_update::take_quit_stops(
             data_dir,
             &crate::counted::token()
@@ -122,7 +129,9 @@ impl AppCoordinator {
         self.sync_control_server();
         self.load_last_tab_policy();
         self.report_cli_active_tab();
-        self.prewarm_automation_rules();
+        if !ardia_state::platform::Platform::current().is_windows() {
+            self.prewarm_automation_rules();
+        }
         self.recover_download_moves_at_launch();
         self.reclaim_dropped_crx_at_launch();
         crate::app_icon_choice::note_instance(self.config.scratch);
@@ -159,7 +168,11 @@ impl AppCoordinator {
             self.open_last_window_or_new(crate::last_window::LastWindowSource::Launch);
         }
         self.effect(ShellEffect::InstallMenu);
-        self.start_live();
+        if ardia_state::platform::Platform::current().is_windows() {
+            self.start_report();
+        } else {
+            self.start_live();
+        }
         self.start_tab_lifecycle();
         let saved = self
             .config

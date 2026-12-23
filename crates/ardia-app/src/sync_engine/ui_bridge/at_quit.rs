@@ -27,6 +27,9 @@ fn leaving_time_to_save_choices(deadline: Instant) -> Instant {
 }
 
 pub fn save_returned_choices_by(coordinator: &AppCoordinator, deadline: Instant) -> Settled {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return Settled::DONE;
+    }
     let drain_save = coordinator.bridge.lock().sync_init.drain_save.clone();
     let Some(_serial) = drain_save.try_lock_until(deadline) else {
         return Settled::of(false, false);

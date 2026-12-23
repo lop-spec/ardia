@@ -1736,6 +1736,7 @@ pub struct DesktopEngine<T: DesktopTransport> {
     transport: Arc<T>,
     tab_containers: host_info::CapabilityCache,
     extension_windows: host_info::CapabilityCache,
+    test_instance: host_info::CapabilityCache,
     owner: ThreadId,
     _stays_on_its_thread: PhantomData<MutexGuard<'static, ()>>,
 }
@@ -1842,6 +1843,7 @@ impl<T: DesktopTransport> DesktopEngine<T> {
             transport: Arc::new(transport),
             tab_containers: host_info::CapabilityCache::new(),
             extension_windows: host_info::CapabilityCache::new(),
+            test_instance: host_info::CapabilityCache::new(),
             owner: std::thread::current().id(),
             _stays_on_its_thread: PhantomData,
         })
@@ -2497,6 +2499,10 @@ pub fn adopted_disposition(offer: &TabOffer) -> &'static str {
 
 impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
     crate::wire_engine::delegate_wire_engine_methods!();
+
+    fn host_is_test_instance(&self) -> bool {
+        self.host_reports_test_instance()
+    }
 
     fn window_info(&self, window: EngineWindowId) -> EngineResult<WindowInfo> {
         let state = self.shared.state.lock();

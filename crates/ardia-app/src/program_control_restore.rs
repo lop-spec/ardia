@@ -105,6 +105,10 @@ impl AppCoordinator {
     }
 
     pub(super) fn restore_control(&self, request: Option<u64>) -> Result<(), String> {
+        if self.control_forbidden_on_windows() {
+            log::info!("Command Line: external control is disabled on the Windows fork.");
+            return Ok(());
+        }
         if !self.program_control_on() {
             let writes = self.bridge.lock().program_control.writes();
             self.store()
@@ -136,6 +140,9 @@ impl AppCoordinator {
     }
 
     pub(super) fn ask_before_restoring(&self, engine: &Arc<dyn BrowserEngine>) {
+        if self.control_forbidden_on_windows() {
+            return;
+        }
         if !self.bridge.lock().program_control.take_restore() {
             return;
         }

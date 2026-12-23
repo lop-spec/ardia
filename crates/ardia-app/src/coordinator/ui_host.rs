@@ -1727,6 +1727,9 @@ impl UiHost for AppCoordinator {
     }
 
     fn sync_command(&self, command: ardia_ui::host::SyncCommand) {
+        if crate::sync_engine::ui_bridge::disabled() {
+            return;
+        }
         use ardia_ui::host::SyncCommand;
         match command {
             SyncCommand::Refresh => {

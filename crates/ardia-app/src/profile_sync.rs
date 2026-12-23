@@ -23,6 +23,9 @@ impl AppCoordinator {
         on: bool,
         ack: Option<ChoiceAck>,
     ) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         choose_then(self, SyncChoice::Profile(profile, on), ack);
     }
 
@@ -36,6 +39,9 @@ impl AppCoordinator {
         on: bool,
         ack: Option<ChoiceAck>,
     ) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         keep_profile_tabs_pref(&self.store, &profile, on);
         choose_then(self, SyncChoice::OpenTabs(profile, on), ack);
     }

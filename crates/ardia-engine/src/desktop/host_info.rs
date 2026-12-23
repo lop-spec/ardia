@@ -39,7 +39,16 @@ impl<T: DesktopTransport> DesktopEngine<T> {
             .set(info.get("tabContainers").and_then(Value::as_bool));
         self.extension_windows
             .set(Some(lists_capability(&info, EXTENSION_WINDOWS_CAPABILITY)));
+        self.test_instance
+            .set(info.get("testInstance").and_then(Value::as_bool));
         Ok(info)
+    }
+
+    pub(super) fn host_reports_test_instance(&self) -> bool {
+        if self.test_instance.get().is_none() && self.host_info().is_err() {
+            return false;
+        }
+        self.test_instance.get() == Some(true)
     }
 
     pub(super) fn host_presents_extension_windows(&self) -> bool {

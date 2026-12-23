@@ -32,7 +32,7 @@
       "title": "Air Traffic Control link routing",
       "core": "ardia-browsing-core",
       "macos": "shared",
-      "windows": "tracked:#13148",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "tracked:#13148",
       "iphone": "shared",
       "android": "shared",
@@ -62,7 +62,7 @@
       "title": "Encrypted E2E sync (Spaces, Tabs, History, Bookmarks, Logins)",
       "core": "ardia-sync-merge, ardia-sync-protocol",
       "macos": "shared",
-      "windows": "shared",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "shared",
       "iphone": "shared",
       "android": "shared"
@@ -200,7 +200,7 @@
       "title": "Platform-agnostic plugin host capabilities and command contract",
       "core": "ardia-browsing-core",
       "macos": "shared",
-      "windows": "shared",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "shared",
       "iphone": "shared",
       "android": "shared"
@@ -434,21 +434,21 @@
     },
     "cliControl": {
       "macos": "implemented",
-      "windows": "tracked:#10158",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-cli-and-automation",
       "android": "desktop-only:desktop-cli-and-automation"
     },
     "cliPrivateWindows": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-windowing",
       "android": "desktop-only:desktop-windowing"
     },
     "cliRemoteControl": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-cli-and-automation",
       "android": "desktop-only:desktop-cli-and-automation"
@@ -763,7 +763,7 @@
     },
     "liveFolderIcon": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-sidebar-and-toolbar-layout",
       "android": "desktop-only:desktop-sidebar-and-toolbar-layout"
@@ -1192,7 +1192,7 @@
     },
     "showCliPill": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-specific-preference",
       "android": "desktop-only:desktop-specific-preference"
@@ -1894,7 +1894,7 @@
     },
     "managePlugins": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-extensions-and-plugins",
       "android": "desktop-only:desktop-extensions-and-plugins"
@@ -2101,7 +2101,7 @@
     },
     "pluginInspector": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-extensions-and-plugins",
       "android": "desktop-only:desktop-extensions-and-plugins"

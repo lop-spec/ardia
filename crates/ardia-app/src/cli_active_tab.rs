@@ -81,6 +81,9 @@ impl AppCoordinator {
     }
 
     fn report_cli_active_tab_for(&self, state: &BrowserState) {
+        if self.control_forbidden_on_windows() {
+            return;
+        }
         let Some(engine) = self.engine().filter(|engine| engine.is_started()) else {
             return;
         };

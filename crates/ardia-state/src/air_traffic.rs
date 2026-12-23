@@ -248,6 +248,9 @@ impl AirTrafficConfig {
         source: &LinkSource,
         usable: impl Fn(&ProfileId, Option<&str>) -> bool,
     ) -> Option<Route> {
+        if crate::shortcuts::Platform::current() == crate::shortcuts::Platform::Windows {
+            return None;
+        }
         let target_usable = |t: &Target| t.profile_id.as_ref().is_none_or(|p| usable(p, None));
         let resolved = |t: &Target| Target {
             group_key: t

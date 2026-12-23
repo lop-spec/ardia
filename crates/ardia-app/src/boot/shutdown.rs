@@ -127,6 +127,9 @@ fn stop_after_updates(
     deadline: std::time::Instant,
 ) -> Option<std::sync::mpsc::Receiver<()>> {
     use crate::plugins::after_update::{QUIT_BUDGET, QUIT_GRACE, record_quit_stops, runs};
+    if ardia_state::platform::Platform::current().is_windows() {
+        return None;
+    }
     runs().begin_quit();
     if runs().running() == 0 {
         return None;

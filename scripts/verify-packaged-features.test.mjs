@@ -142,6 +142,9 @@ test("Settings copy naming the Mac fails on Windows and Linux but not on macOS",
   assert.equal(judgeCopy(PORTABLE_SYNC_COPY, "windows").ok, true);
   assert.equal(judgeCopy(["Everything on THIS MAC stays"], "linux").ok, false, "matching ignores case");
   assert.equal(judgeCopy([], "windows").ok, false, "no copy is a failure, never a pass");
+  assert.equal(judgeCopy([], "windows", "disabled-in-windows-fork").ok, true);
+  assert.equal(judgeCopy([], "linux", "disabled-in-windows-fork").ok, false, "only Windows can report the fork capability");
+  assert.equal(judgeCopy(MAC_SYNC_COPY, "windows", "disabled-in-windows-fork").ok, true);
 });
 
 test("updates are expected where the build ships update config", () => {

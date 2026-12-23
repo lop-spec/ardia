@@ -552,8 +552,20 @@ impl AppCoordinator {
         }
     }
 
+    pub(crate) fn control_forbidden_on_windows(&self) -> bool {
+        if !ardia_state::platform::Platform::current().is_windows() {
+            return false;
+        }
+        let scratch = self.config().scratch;
+        !(scratch
+            && crate::cli::test_hooks_allowed(scratch)
+            && self
+                .engine()
+                .is_some_and(|engine| engine.host_is_test_instance()))
+    }
+
     pub(crate) fn program_control_on(&self) -> bool {
-        self.store().snapshot().settings.cli_control
+        self.store().snapshot().settings.cli_control && !self.control_forbidden_on_windows()
     }
 
     pub(crate) fn is_control_plugin(&self, name: &str) -> bool {
@@ -716,6 +728,10 @@ impl AppCoordinator {
     }
 
     pub(crate) fn sync_control_server(&self) {
+        if self.control_forbidden_on_windows() {
+            self.with_program_control(|book| book.settings_seen(false, false));
+            return;
+        }
         let on = self.program_control_on();
         let show_pill = self.store().snapshot().settings.show_cli_pill;
         self.with_program_control(|book| book.settings_seen(on, show_pill));

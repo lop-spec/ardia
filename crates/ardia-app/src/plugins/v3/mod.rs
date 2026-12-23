@@ -352,6 +352,9 @@ impl Pushed {
 }
 
 pub fn install_ui(cx: &mut gpui::App, coordinator: &Arc<AppCoordinator>) {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return;
+    }
     let firing = Arc::downgrade(coordinator);
     let fired: ui::CommandFired = Arc::new(move |owner, command| {
         firing

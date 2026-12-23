@@ -493,7 +493,7 @@ impl SettingsWindowView {
         );
         view.backdrop.apply(window, motion_clock::now());
         view.refresh_system(cx);
-        sync_sheets::start(&mut view, cx);
+        navigation::start_sync_sheets(&mut view, cx);
         window.focus(&view.focus, cx);
         if let Some(destination) = requested {
             view.land(destination, window, cx);
@@ -1020,7 +1020,9 @@ impl SettingsWindowView {
 
     pub(crate) fn refresh_system(&mut self, cx: &App) {
         self.login = self.host.open_at_login();
-        let official = self.host.official_plugins();
+        let official = (!ardia_state::platform::Platform::current().is_windows())
+            .then(|| self.host.official_plugins())
+            .flatten();
         self.system = rows::System {
             default_browser: self.host.default_browser(),
             login_items: self.login.is_some(),
@@ -2283,7 +2285,7 @@ impl SettingsWindowView {
             .flex()
             .flex_col()
             .gap(px(space::XXS))
-            .children(Pane::ALL.iter().enumerate().map(|(index, pane)| {
+            .children(navigation::listed_panes().map(|(index, pane)| {
                 let row = ListRow::new(("settings-pane", index), &p)
                     .label(pane.label())
                     .selected(*pane == self.pane)

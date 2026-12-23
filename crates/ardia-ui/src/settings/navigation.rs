@@ -1,4 +1,42 @@
 use super::rows::{Pane, Row};
+use ardia_state::settings::OnLaunch;
+
+pub fn pane_hidden(pane: Pane) -> bool {
+    ardia_state::platform::Platform::current().is_windows()
+        && matches!(pane, Pane::Automations | Pane::Plugins)
+}
+
+pub fn listed_panes() -> impl Iterator<Item = (usize, Pane)> {
+    Pane::ALL
+        .into_iter()
+        .enumerate()
+        .filter(|(_, pane)| !pane_hidden(*pane))
+}
+
+pub fn start_sync_sheets(
+    view: &mut super::SettingsWindowView,
+    cx: &mut gpui::Context<super::SettingsWindowView>,
+) {
+    if !ardia_state::platform::Platform::current().is_windows() {
+        super::sync_sheets::start(view, cx);
+    }
+}
+
+pub const fn on_launch_value(launch: OnLaunch) -> &'static str {
+    match launch {
+        OnLaunch::KeepWindowsAndTabs => "keep",
+        OnLaunch::KeepTabsUnloaded => "unloaded",
+        OnLaunch::StartFresh => "close",
+    }
+}
+
+pub fn on_launch_from(value: &str) -> OnLaunch {
+    match value {
+        "unloaded" => OnLaunch::KeepTabsUnloaded,
+        "close" => OnLaunch::StartFresh,
+        _ => OnLaunch::KeepWindowsAndTabs,
+    }
+}
 
 impl Pane {
     pub const fn tint(self) -> ardia_theme::ProfileColor {

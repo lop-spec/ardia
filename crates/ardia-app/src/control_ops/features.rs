@@ -121,20 +121,32 @@ pub fn sync_copy(ordinary_folder: Option<&str>) -> Vec<String> {
 }
 
 fn status(c: &AppCoordinator, _: u64, _: &Value) -> Result<Value, ControlError> {
+    let updates = updates_row(
+        crate::updater::peek_state().as_ref(),
+        &UpdatesBuild {
+            configured: crate::updater::build_configured_peek(),
+            backend_available: crate::updater::backend_available(),
+            starts_on_launch: crate::updater::STARTS_ON_LAUNCH,
+            backend_start: crate::updater::peek_backend_start(),
+        },
+    );
+    let ad_blocker = blocker_row(c.content_blocker_view().as_ref());
+    if ardia_state::platform::Platform::current().is_windows() {
+        return Ok(json!({
+            "platform": platform(),
+            "updates": updates,
+            "adBlocker": ad_blocker,
+            "syncCopy": [],
+            "syncCapability": "disabled-in-windows-fork",
+        }));
+    }
     let folder = crate::sync_engine::ordinary_default_folder();
     Ok(json!({
         "platform": platform(),
-        "updates": updates_row(
-            crate::updater::peek_state().as_ref(),
-            &UpdatesBuild {
-                configured: crate::updater::build_configured_peek(),
-                backend_available: crate::updater::backend_available(),
-                starts_on_launch: crate::updater::STARTS_ON_LAUNCH,
-                backend_start: crate::updater::peek_backend_start(),
-            },
-        ),
-        "adBlocker": blocker_row(c.content_blocker_view().as_ref()),
+        "updates": updates,
+        "adBlocker": ad_blocker,
         "syncCopy": sync_copy(folder.as_ref().map(|folder| folder.to_string_lossy()).as_deref()),
+        "syncCapability": "enabled",
     }))
 }
 

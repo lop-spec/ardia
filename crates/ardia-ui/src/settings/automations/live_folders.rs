@@ -157,6 +157,9 @@ pub fn sign_in_github(
 }
 
 pub fn check_github_session(view: &SettingsWindowView) {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return;
+    }
     let profile = settings_profile(view);
     view.host.live_command(LiveCommand::CheckGithubSession {
         profile: profile.as_str().to_owned(),

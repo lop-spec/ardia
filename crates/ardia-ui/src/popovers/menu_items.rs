@@ -1869,33 +1869,37 @@ pub fn sidebar_menu_with(
                 .entry(),
         ]
         .into_iter()
-        .chain((window.kind != WindowKind::Incognito).then(|| {
-            MenuEntry::submenu(
-                "newLiveFolder",
-                "New Live Folder",
-                Some(Icon::Split),
-                vec![
-                    MenuItem::new("newLiveFolder:pullRequests", "Pull Requests")
-                        .icon(Icon::Split)
-                        .msg(Msg::Live(LiveCommand::CreateFolder {
-                            window: window.id.clone(),
-                            kind: LiveFolderKind::PullRequests,
-                            sources: None,
-                            name: None,
-                        }))
-                        .entry(),
-                    MenuItem::new("newLiveFolder:documents", "Documents")
-                        .icon(Icon::Doc)
-                        .msg(Msg::Live(LiveCommand::CreateFolder {
-                            window: window.id.clone(),
-                            kind: LiveFolderKind::Documents,
-                            sources: None,
-                            name: None,
-                        }))
-                        .entry(),
-                ],
-            )
-        }))
+        .chain(
+            (window.kind != WindowKind::Incognito
+                && !ardia_state::platform::Platform::current().is_windows())
+            .then(|| {
+                MenuEntry::submenu(
+                    "newLiveFolder",
+                    "New Live Folder",
+                    Some(Icon::Split),
+                    vec![
+                        MenuItem::new("newLiveFolder:pullRequests", "Pull Requests")
+                            .icon(Icon::Split)
+                            .msg(Msg::Live(LiveCommand::CreateFolder {
+                                window: window.id.clone(),
+                                kind: LiveFolderKind::PullRequests,
+                                sources: None,
+                                name: None,
+                            }))
+                            .entry(),
+                        MenuItem::new("newLiveFolder:documents", "Documents")
+                            .icon(Icon::Doc)
+                            .msg(Msg::Live(LiveCommand::CreateFolder {
+                                window: window.id.clone(),
+                                kind: LiveFolderKind::Documents,
+                                sources: None,
+                                name: None,
+                            }))
+                            .entry(),
+                    ],
+                )
+            }),
+        )
         .chain(can_add_shared.then(|| {
             MenuItem::new("addShared", "Add Shared Folder…")
                 .icon(Icon::PersonTwo)

@@ -51,9 +51,8 @@ pub use types::*;
 pub const KEPT_ALREADY_ASLEEP: i32 = -1;
 pub const KEPT_SLEPT_PAST_SOFT_KEEPS: i32 = 200;
 
-pub const fn engine_version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
-}
+mod version;
+pub use version::engine_version;
 
 pub trait BrowserEngine {
     fn backend(&self) -> EngineBackend;
@@ -74,6 +73,9 @@ pub trait BrowserEngine {
 
     fn run_with_args(&self, args: &[String]) -> EngineResult<i32>;
     fn is_started(&self) -> bool;
+    fn host_is_test_instance(&self) -> bool {
+        false
+    }
     fn quit(&self) -> EngineResult<()>;
     fn query(&self, query: EngineQuery) -> EngineResult<Value>;
     fn set_page_script(&self, script: Option<&str>) -> EngineResult<()>;

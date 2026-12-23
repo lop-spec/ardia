@@ -254,6 +254,9 @@ pub fn run(
     let Some(rest) = command.strip_prefix(COMMAND) else {
         return;
     };
+    if ardia_state::platform::Platform::current().is_windows() {
+        return;
+    }
     let (verb, argument) = rest.split_once(':').unwrap_or((rest, ""));
     match verb {
         "calendarConnect" => calendar::connect(view),
@@ -301,6 +304,9 @@ pub fn run(
 }
 
 pub fn blocks(view: &SettingsWindowView) -> Vec<Block> {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return Vec::new();
+    }
     let mut blocks = Vec::new();
     blocks.extend(calendar::blocks(view));
     blocks.extend(live_folders::blocks(view));
@@ -340,10 +346,16 @@ pub fn open_label(open: OpenAs) -> &'static str {
 }
 
 pub fn automation_rule_rows(view: &SettingsWindowView) -> Vec<gpui::AnyElement> {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return Vec::new();
+    }
     rules::approvals(view)
 }
 
 pub fn sheet(view: &SettingsWindowView, cx: &gpui::App) -> Option<gpui::AnyElement> {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return None;
+    }
     if let Some(sheet) = &view.automations.connect_sheet {
         return Some(connect::sheet(view, sheet, cx));
     }

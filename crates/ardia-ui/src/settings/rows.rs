@@ -256,6 +256,9 @@ impl Row {
     }
 
     pub fn available_in(&self, system: &System) -> bool {
+        if crate::settings::navigation::pane_hidden(self.pane) {
+            return false;
+        }
         match self.when {
             When::Unavailable => false,
             When::MacOnly => ardia_state::platform::Platform::current().is_mac(),
@@ -465,21 +468,7 @@ pub const WINDOWS_AND_TABS: Options = &[
     ("close", "Start fresh"),
 ];
 
-pub const fn on_launch_value(launch: OnLaunch) -> &'static str {
-    match launch {
-        OnLaunch::KeepWindowsAndTabs => "keep",
-        OnLaunch::KeepTabsUnloaded => "unloaded",
-        OnLaunch::StartFresh => "close",
-    }
-}
-
-pub fn on_launch_from(value: &str) -> OnLaunch {
-    match value {
-        "unloaded" => OnLaunch::KeepTabsUnloaded,
-        "close" => OnLaunch::StartFresh,
-        _ => OnLaunch::KeepWindowsAndTabs,
-    }
-}
+pub use super::navigation::{on_launch_from, on_launch_value};
 pub const SIDEBAR_SIDES: Options = &[("left", "Left"), ("right", "Right")];
 pub const SLEEPING_LOOKS: Options = &[
     ("normal", "Look normal"),
@@ -719,18 +708,18 @@ pub const ROWS: &[Row] = &[
         .keys("filter lists annoyances malware regional ad block settings custom filter list allowlist exceptions hidden elements"),
     row("general.sync", General, "Sync", "Sync", Control::Custom(C::SyncSection))
         .explains("Keep your profiles, tabs and settings the same on every Mac.")
-        .keys("icloud drive recovery phrase devices turn on sync end to end encrypted sync folder dropbox what syncs unpinned tabs open tabs data types computers macs remove device"),
+        .keys("icloud drive recovery phrase devices turn on sync end to end encrypted sync folder dropbox what syncs unpinned tabs open tabs data types computers macs remove device").when(When::ForkRemoved, ""),
     row("general.syncFolder", General, "Sync", "Sync folder", Control::Custom(C::SyncSectionPart))
         .keys("icloud drive dropbox folder")
-        .when(When::SyncOn, "Turn on Sync to use this"),
+        .when(When::SyncOn, "Turn on Sync to use this").when(When::ForkRemoved, ""),
     row("general.whatSyncs", General, "Sync", "What syncs", Control::Custom(C::SyncSectionPart))
         .says("What to sync.")
         .keys("unpinned tabs regular tabs today tabs arc spaces tabs on every mac same tabs continue on another mac sync all open tabs open tabs data types")
-        .when(When::SyncOn, "Turn on Sync to use this"),
+        .when(When::SyncOn, "Turn on Sync to use this").when(When::ForkRemoved, ""),
     row("general.syncDevices", General, "Sync", "Devices", Control::Custom(C::SyncSectionPart))
         .says("Computers syncing with this one.")
         .keys("devices computers macs remove device")
-        .when(When::SyncOn, "Turn on Sync to use this"),
+        .when(When::SyncOn, "Turn on Sync to use this").when(When::ForkRemoved, ""),
     row("general.autoUpdate", General, "Updates", AUTO_UPDATE_TITLE, Control::Custom(C::AutoUpdate))
         .explains(AUTO_UPDATE_EXPLAINS)
         .keys("update install sparkle check for updates automatically automatic updates")
@@ -761,7 +750,7 @@ pub const ROWS: &[Row] = &[
         .keys("profile icon emoji symbol"),
     row("profiles.syncThisProfile", Profiles, "This profile", "Sync this profile", Control::Custom(C::ProfileSync))
         .keys("sync profile sync")
-        .when(When::SyncOn, "Turn on Sync to use this"),
+        .when(When::SyncOn, "Turn on Sync to use this").when(When::ForkRemoved, ""),
     row("profiles.profileDownloadsFolder", Profiles, "This profile", "Downloads folder", Control::Custom(C::ProfileDownloadsFolder))
         .keys("download location save to folder")
         .when(When::SeparateDownloads, "Turn on Separate folder for each profile in General"),
@@ -1147,7 +1136,7 @@ pub const ROWS: &[Row] = &[
         .when(When::OfficialAi, ""),
     row("plugins.plugins", Plugins, "Your plugins", "Plugins", Control::Custom(C::PluginList))
         .says("Yours stay off until you turn them on.")
-        .keys("plugin add-on addon install plugin ardia plugins"),
+        .keys("plugin add-on addon install plugin ardia plugins").when(When::ForkRemoved, ""),
     row("shortcuts.ctrlTab", Shortcuts, "Keyboard", "⌃Tab goes to", Control::Custom(C::CtrlTab))
         .keys("ctrl tab control tab tab switcher"),
     row("shortcuts.undoReopensClosedTab", Shortcuts, "Keyboard", "⌘Z undoes closing and moving tabs", Toggle("undoReopensClosedTab"))
@@ -1234,15 +1223,15 @@ pub const ROWS: &[Row] = &[
     row("advanced.programControl", Advanced, "Automation", "Let programs control Ardia", Toggle("cliControl"))
         .explains("Programs like the ardia command can act in your signed-in pages.")
         .keys("control cli automation agent stop turn control back on devtools remote debugging control pill let the ardia command control ardia programs you run open read logins ardia command")
-        .when(When::NoOfficialCli, ""),
+        .when(When::NoOfficialCli, "").when(When::ForkRemoved, ""),
     row("advanced.cliPrivateWindows", Advanced, "Automation", "Let programs open private windows", Toggle("cliPrivateWindows"))
         .explains(CLI_PRIVATE_WINDOWS_LINE)
         .keys("private incognito window cli ardia command agent private browsing session open private windows programs")
-        .when(When::NoOfficialCli, ""),
+        .when(When::NoOfficialCli, "").when(When::ForkRemoved, ""),
     row("advanced.showCliPill", Advanced, "Automation", "Show the control pill", Toggle("showCliPill"))
         .explains(CONTROL_PILL_LINE)
         .keys("cli control pill is controlling agent claude code codex hide dismiss turn off banner indicator stop icon compact")
-        .when(When::NoOfficialCli, ""),
+        .when(When::NoOfficialCli, "").when(When::ForkRemoved, ""),
     row("advanced.automationRules", Advanced, "Automation", "Automation rules", Note)
         .explains("Rules from hooks.json and config.json stay off until you approve them.")
         .keys("hooks hooks.json approve launchactions address bar providers rules"),

@@ -263,7 +263,10 @@ export function judgeBlockerSettings(row) {
   return { ok: Boolean(ok), symptom, detail: ok ? state : `Settings › Content Blocking would be greyed out or off (${state})` };
 }
 
-export function judgeCopy(texts, platform) {
+export function judgeCopy(texts, platform, syncCapability) {
+  if (syncCapability === "disabled-in-windows-fork" && platform === "windows" && Array.isArray(texts)) {
+    return { ok: true, symptom: null, detail: "Sync is disabled in the Windows fork; no Sync settings copy or folder probe" };
+  }
   if (!Array.isArray(texts) || !texts.length) return unanswered("features.status answered no Sync copy");
   if (platform === "macos") return { ok: true, symptom: null, detail: `${texts.length} Sync sentences; macOS copy names iCloud Drive and this Mac by design` };
   const hits = wrongPlatformCopy(texts, platform);
@@ -792,7 +795,7 @@ export async function runFeatureChecks({ control, cdpPort, platform, out, app = 
     const checks = [
       ["adblock.settings", (value) => judgeBlockerSettings(value.adBlocker)],
       ["updates.configured", (value) => judgeUpdates(value.updates, updatesExpectation({ platform, app, expect: expectUpdates }), expectedVersion)],
-      ["copy.platform", (value) => judgeCopy(value.syncCopy, platform)],
+      ["copy.platform", (value) => judgeCopy(value.syncCopy, platform, value.syncCapability)],
     ].filter(([id]) => wanted(id));
     const blockerReady = new AbortController();
     const checkStatus = async () => {

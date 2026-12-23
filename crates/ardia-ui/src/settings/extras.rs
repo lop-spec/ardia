@@ -1008,7 +1008,9 @@ pub fn plugin_page(view: &SettingsWindowView, name: &str) -> AnyElement {
     {
         top.push(status);
     }
-    let control_plugin = detail.official && name == CONTROL_PLUGIN;
+    let control_plugin = detail.official
+        && name == CONTROL_PLUGIN
+        && !ardia_state::platform::Platform::current().is_windows();
     if lists_commands(&detail) {
         programs::rows(view, name, &detail, &mut top);
     }

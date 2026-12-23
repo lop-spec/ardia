@@ -60,6 +60,9 @@ fn begin_connecting() -> Arc<AtomicBool> {
 
 impl AppCoordinator {
     pub(crate) fn app_links_for(&self, profile: &ProfileId) -> Option<Vec<AppLink>> {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return None;
+        }
         let (cached, ask) = {
             let mut links = APP_LINKS.lock();
             let links = links.get_or_insert_with(AppLinks::default);
@@ -105,6 +108,9 @@ impl AppCoordinator {
     }
 
     pub(crate) fn drop_app_link(&self, profile: ProfileId, origin: String, scheme: String) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         let me = self.weak();
         self.spawn(async move {
             let Some(me) = me.upgrade() else {
