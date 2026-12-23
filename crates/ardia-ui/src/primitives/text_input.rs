@@ -6599,7 +6599,7 @@ mod tests {
             Some("shared")
         );
         assert_eq!(
-            cx.read_from_clipboard()
+            cx.update(|_, cx| cx.read_from_clipboard())
                 .and_then(|item| item.text())
                 .as_deref(),
             Some("hello")
@@ -6640,7 +6640,7 @@ mod tests {
                 Some("hello")
             );
             assert_eq!(
-                cx.read_from_clipboard()
+                cx.update(|_, cx| cx.read_from_clipboard())
                     .and_then(|item| item.text())
                     .as_deref(),
                 Some("private")
