@@ -99,7 +99,7 @@ test("the packaged feature checks wait for a busy app within the same limit", as
 
 test("no script asks a starting Ardia for hello only once", () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const waits = new Set(["benchmarks/desktop/gpui-driver.mjs", "lib/control-start.mjs", "linux/reauth-check.mjs", "linux/smoke-gpui.mjs", "verify-packaged-features.mjs", "windows/film-gpui.ps1", "windows/peek-clicks-gpui.ps1", "windows/smoke-gpui.ps1"]);
+  const waits = new Set(["agent/kill-while-deleting-lib.mjs", "benchmarks/desktop/gpui-driver.mjs", "lib/control-start.mjs", "linux/reauth-check.mjs", "linux/smoke-gpui.mjs", "verify-packaged-features.mjs", "windows/film-gpui.ps1", "windows/peek-clicks-gpui.ps1", "windows/smoke-gpui.ps1"]);
   const asking = readdirSync(root, { recursive: true })
     .filter((path) => /\.(?:mjs|ps1)$/.test(path) && !/\.test\.mjs$|fixtures/.test(path))
     .filter((path) => /"hello",? *(?:@?\{)/.test(readFileSync(join(root, path), "utf8")))
