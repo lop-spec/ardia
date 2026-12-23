@@ -2598,7 +2598,10 @@ pub fn run(
         }
         "pwCopyUser" => {
             if let Some(Sheet::Password { saved, .. }) = &view.sub.sheet {
-                cx.write_to_clipboard(ClipboardItem::new_string(saved.username.clone()));
+                cx.write_to_clipboard_for_window(
+                    window,
+                    ClipboardItem::new_string(saved.username.clone()),
+                );
             }
         }
         "pwCopy" => {
