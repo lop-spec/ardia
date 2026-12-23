@@ -2344,6 +2344,11 @@ impl App {
         self.platform.write_to_clipboard(item);
     }
 
+    #[allow(missing_docs)]
+    pub fn read_from_system_clipboard(&self) -> Option<ClipboardItem> {
+        self.platform.read_from_clipboard()
+    }
+
     /// Reads data from the platform clipboard.
     pub fn read_from_clipboard(&self) -> Option<ClipboardItem> {
         match &self.private_clipboard {

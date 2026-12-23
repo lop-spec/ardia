@@ -876,6 +876,19 @@ fn clipboard_text(cx: &mut App) -> Option<String> {
         .or_else(|| cx.read_from_clipboard().as_ref().and_then(pasteboard_text))
 }
 
+fn clipboard_text_for(window: &Window, cx: &mut App) -> Option<String> {
+    TextServices::get(cx)
+        .and_then(|services| services.pasteboard_text())
+        .or_else(|| {
+            let item = if window.is_window_active() {
+                cx.read_from_system_clipboard()
+            } else {
+                cx.read_from_clipboard()
+            };
+            item.as_ref().and_then(pasteboard_text)
+        })
+}
+
 #[derive(Clone)]
 pub struct EngineClipboard(
     pub std::rc::Rc<dyn Fn() -> futures::future::LocalBoxFuture<'static, Option<String>>>,
@@ -2316,7 +2329,7 @@ impl TextInput {
                 .and_then(|later| (later.0)());
             if let Some(reading) = later {
                 self.paste_when_ready(reading, None, window, cx);
-            } else if let Some(text) = clipboard_text(cx) {
+            } else if let Some(text) = clipboard_text_for(window, cx) {
                 self.paste.cancel();
                 self.insert_pasted(&text, cx);
             }
@@ -6565,6 +6578,39 @@ mod tests {
         assert_eq!(text_of(&input, cx), "\u{304B}");
         cx.simulate_keystrokes("cmd-z");
         assert_eq!(text_of(&input, cx), "");
+    }
+
+    #[gpui::test]
+    fn copying_and_pasting_in_an_active_window_share_the_system_clipboard(cx: &mut TestAppContext) {
+        let (input, cx) = field(cx, false);
+        cx.update(|window, cx| {
+            window.activate_window();
+            cx.isolate_clipboard();
+            cx.write_to_clipboard(ClipboardItem::new_string("private".into()));
+        });
+        cx.simulate_input("hello");
+        cx.simulate_keystrokes("cmd-a cmd-c");
+        cx.run_until_parked();
+        let platform = cx.update(|_, cx| cx.platform.clone());
+        assert_eq!(
+            platform
+                .read_from_clipboard()
+                .and_then(|item| item.text())
+                .as_deref(),
+            Some("hello")
+        );
+        assert_eq!(
+            cx.read_from_clipboard()
+                .and_then(|item| item.text())
+                .as_deref(),
+            Some("private")
+        );
+        cx.simulate_keystrokes("cmd-v");
+        cx.run_until_parked();
+        assert_eq!(
+            input.read_with(cx, |input, _| input.text().to_owned()),
+            "hello"
+        );
     }
 
     #[gpui::test]
