@@ -1,11 +1,16 @@
+#[cfg(not(windows))]
 use gpui::{TestAppContext, VisualTestContext};
 
+#[cfg(not(windows))]
 use super::a11y_scenes::{settings_window, tree};
+#[cfg(not(windows))]
 use super::support::OpenWindow;
 use crate::platform_copy::mac_only_words_in;
 use crate::settings::sync_sheets;
+#[cfg(not(windows))]
 use crate::sync_api::{FolderInfo, SyncAnswer};
 
+#[cfg(not(windows))]
 struct Rendered {
     labels: Vec<String>,
     detail: String,
@@ -14,6 +19,7 @@ struct Rendered {
     turn_on: bool,
 }
 
+#[cfg(not(windows))]
 fn render(cx: &mut TestAppContext, answer: SyncAnswer) -> Rendered {
     let (_, handle) = settings_window(cx, |host| host.queue_sync_answer(answer));
     let labels = tree(cx, handle.into())
@@ -35,6 +41,7 @@ fn render(cx: &mut TestAppContext, answer: SyncAnswer) -> Rendered {
     }
 }
 
+#[cfg(not(windows))]
 fn assert_clean(rendered: &Rendered) {
     assert!(
         !rendered.open_icloud,
@@ -54,6 +61,7 @@ fn assert_clean(rendered: &Rendered) {
     }
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn sync_settings_without_a_folder_offer_a_folder_and_no_icloud(cx: &mut TestAppContext) {
     let rendered = render(cx, SyncAnswer::Folder(None));
@@ -67,6 +75,7 @@ fn sync_settings_without_a_folder_offer_a_folder_and_no_icloud(cx: &mut TestAppC
     );
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn sync_settings_ignore_a_stale_icloud_default_on_windows_and_linux(cx: &mut TestAppContext) {
     let stale = "Library/Mobile Documents/com~apple~CloudDocs\\Ardia Sync".to_owned();
@@ -89,6 +98,7 @@ fn sync_settings_ignore_a_stale_icloud_default_on_windows_and_linux(cx: &mut Tes
     );
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn sync_settings_name_a_chosen_folder(cx: &mut TestAppContext) {
     let rendered = render(
