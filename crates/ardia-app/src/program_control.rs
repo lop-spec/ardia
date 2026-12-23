@@ -559,9 +559,7 @@ impl AppCoordinator {
         let scratch = self.config().scratch;
         !(scratch
             && crate::cli::test_hooks_allowed(scratch)
-            && self
-                .engine()
-                .is_some_and(|engine| engine.host_is_test_instance())
+            && self.engine_test_instance
             && (cfg!(test) || crate::cli::test_build_copy()))
     }
 
@@ -1397,5 +1395,13 @@ mod windows_control_gate_tests {
         let app = gated_coordinator(true, true);
         assert!(!app.control_forbidden_on_windows());
         assert!(app.program_control_on());
+    }
+
+    #[test]
+    fn scratch_test_identity_is_allowed_from_another_thread() {
+        let app = gated_coordinator(true, true);
+        std::thread::scope(|scope| {
+            scope.spawn(|| assert!(!app.control_forbidden_on_windows()));
+        });
     }
 }

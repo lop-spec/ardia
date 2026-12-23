@@ -145,6 +145,7 @@ pub struct AppCoordinator {
     me: Weak<AppCoordinator>,
     pub(crate) store: Arc<BrowserStore>,
     backend: EngineBackend,
+    engine_test_instance: bool,
     pub(crate) config: CoordinatorConfig,
     pub(crate) background_executor: OnceLock<gpui::BackgroundExecutor>,
     pub(crate) auto_clean_up: OnceLock<crate::auto_clean_up::AutoCleanUp>,
@@ -248,6 +249,7 @@ impl AppCoordinator {
         let shutting_down = Arc::new(AtomicBool::new(false));
         let feed = EngineFeed::attach(engine.as_ref(), store.clone(), shutting_down.clone());
         let backend = engine.backend();
+        let engine_test_instance = engine.host_is_test_instance();
         let reads_config_at_launch = config.reads_config_at_launch;
         let release_notes_launch = config
             .release_notes_launch
@@ -273,6 +275,7 @@ impl AppCoordinator {
             suggest_pacer: Arc::default(),
             store,
             backend,
+            engine_test_instance,
             config,
             background_executor: OnceLock::new(),
             auto_clean_up: OnceLock::new(),
