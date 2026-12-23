@@ -13,6 +13,22 @@ Status legend: **done** = implemented and locally verified; **blocked** = not fi
 - `crates/ardia-ui/src/little_ardia/` and `crates/ardia-ui/src/settings/mod.rs`: the Small Ardia window and Settings draw their captions right-anchored on Windows and reserve the trailing room.
 - Evidence: `cargo test --locked -p ardia-ui --lib -- caption_buttons window_buttons window_frame_drag corner_plate_overlays extension_corners extension_popup` → 132 passed, 0 failed (log in the local handoff folder; not committed).
 - Runtime evidence (hidden Anode seat, session 2, fresh data dir, ci-package build of candidate `6d37df2`): `scripts/windows/fork-check.ps1 -Candidate <app> -Case captions` → PASS. On a 1280×680 client the UIA tree reports Menu at x=10..26, Minimize 1211..1227, Maximize 1229..1245, Close 1247..1263; `close.right` equals client right (1280) − 9 − 8 = 1263 with delta 0 px, so the buttons sit at the top-right corner in system order with the menu on the left. `-Case smoke` → PASS (window opened, process alive). Raw samples stay in the local handoff folder (not committed).
+- M2 acceptance matrix (what is actually checked, not a claim for unrun cases):
+
+| Scenario | Unit evidence | Runtime evidence |
+| --- | --- | --- |
+| 100% scale, 1280×680, one sidebar layout | Windows placement and edge tests pass | PASS (UIA, delta 0 px) |
+| 125/150/200% scale | Placement math is in logical units scaled once by `px`; no separate scale row | not run (fork-check has no scale option) |
+| narrow window / maximized | `a_side_panel_wider_than_a_narrow_window_keeps_the_caption_buttons_on_screen`, placement tests cover maximized | maximized resize not run |
+| left/right sidebar, floating/docked, sidebar drag | `the_caption_buttons_draw_in_one_place_at_a_time`, `corner_buttons_over_a_right_sidebar_claim_header_room`, sliding-sidebar and dock-rail tests | dock width drag not run |
+| horizontal strip and peek | `a_peeking_horizontal_strip_makes_room_for_the_window_controls`, strip-peek placement tests | not run |
+| side panel, replacement toolbars, overlays | `an_open_side_panel_leaves_the_windows_caption_corner_at_the_window_edge`, replacement-toolbar and overlay-clearance tests | not run |
+| full screen in/out | `windows_draws_the_menu_and_caption_buttons_where_the_mac_has_traffic_lights` (no caption buttons in full screen) | not run |
+| Settings / Little Ardia | right-anchored caption helpers and reserved trailing room covered by existing tests | not run |
+| mouse hit (`HTMAXBUTTON`/`HTCAPTION`), drag exclusion, close confirm | native hit-test code in `gpui_windows/src/events.rs` is unchanged; `pressing_a_caption_button_never_starts_a_window_drag` passes | hit-test matrix not run in the seat |
+| A0 baseline contrast | no baseline build in this pass | not run; X builds A0 and re-runs `-Case repro,captions` |
+
+- The remaining runtime rows are unverified, not silently passed: they need a seat that can change DPI and window size and inject native clicks; no baseline A0 app exists locally.
 
 ### M3 — extension popup showing a solid colour (design B implemented, CI build verified; pixel check pending)
 
