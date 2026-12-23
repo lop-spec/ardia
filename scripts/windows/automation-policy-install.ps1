@@ -1,0 +1,71 @@
+param(
+  [ValidateSet("normal_installed", "force_installed")]
+  [string]$Mode = "normal_installed",
+  [Parameter(Mandatory = $true)][string]$BackupDir,
+  [string]$CrxDir = "",
+  [string]$PiExtensionDir = "",
+  [string]$PiVendorDir = ""
+)
+
+$ErrorActionPreference = "Stop"
+$utf8 = New-Object System.Text.UTF8Encoding $false
+$repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if (-not $CrxDir) { $CrxDir = Join-Path $repository "docs\automation-extension" }
+if (-not (Test-Path -LiteralPath $CrxDir -PathType Container)) { throw "automation-policy-install: -CrxDir '$CrxDir' is not a folder" }
+$idFile = Join-Path $CrxDir "id.txt"
+$id = if (Test-Path -LiteralPath $idFile) { (Get-Content -LiteralPath $idFile -Raw).Trim() } else { "" }
+if ($id -notmatch '^[a-p]{32}$') { throw "automation-policy-install: '$idFile' has no extension id" }
+$updateUrl = "https://raw.githubusercontent.com/lop-spec/ardia/fork/windows-stability/docs/automation-extension/update.xml"
+$policyRoot = "HKCU:\Software\Policies\Helium"
+$settingsKey = Join-Path $policyRoot "ExtensionSettings"
+$backup = [System.IO.Path]::GetFullPath($BackupDir)
+New-Item -ItemType Directory -Path $backup -Force | Out-Null
+
+$regExe = Join-Path $env:SystemRoot "System32\reg.exe"
+$existedBefore = $false
+& $regExe query "HKCU\Software\Policies\Helium" 2>$null | Out-Null
+if ($LASTEXITCODE -eq 0) {
+  $existedBefore = $true
+  & $regExe export "HKCU\Software\Policies\Helium" (Join-Path $backup "helium-policies.reg") /y | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "automation-policy-install: reg export failed" }
+}
+$previousValue = $null
+if (Test-Path -LiteralPath $settingsKey) {
+  $existing = Get-ItemProperty -LiteralPath $settingsKey -Name $id -ErrorAction SilentlyContinue
+  if ($existing) { $previousValue = [string]$existing.$id }
+}
+$marker = [ordered]@{
+  extensionId = $id
+  mode = $Mode
+  updateUrl = $updateUrl
+  policyKeyExisted = $existedBefore
+  previousValue = $previousValue
+  piBackups = @()
+  createdAt = (Get-Date).ToUniversalTime().ToString("o")
+}
+
+if (-not (Test-Path -LiteralPath $policyRoot)) { New-Item -Path $policyRoot -Force | Out-Null }
+if (-not (Test-Path -LiteralPath $settingsKey)) { New-Item -Path $settingsKey -Force | Out-Null }
+$entry = [ordered]@{ installation_mode = $Mode; update_url = $updateUrl } | ConvertTo-Json -Compress
+Set-ItemProperty -Path $settingsKey -Name $id -Value $entry -Type String
+
+$configs = @()
+if ($PiExtensionDir) { $configs += (Join-Path $PiExtensionDir "pi-background-config.mjs") }
+if ($PiVendorDir) { $configs += (Join-Path $PiVendorDir "pi-background-config.mjs") }
+$piBackupDir = Join-Path $backup "pi-config-backup"
+foreach ($config in $configs) {
+  if (-not (Test-Path -LiteralPath $config -PathType Leaf)) { throw "automation-policy-install: '$config' is missing" }
+  $text = [System.IO.File]::ReadAllText($config)
+  if ($text -notmatch "extensionId:\s*'([a-p]{32})'") { throw "automation-policy-install: '$config' has no extensionId literal" }
+  $previousId = $Matches[1]
+  if (-not (Test-Path -LiteralPath $piBackupDir)) { New-Item -ItemType Directory -Path $piBackupDir -Force | Out-Null }
+  $slot = [guid]::NewGuid().ToString("N")
+  $copy = Join-Path $piBackupDir ("pi-background-config-" + $slot + ".mjs")
+  Copy-Item -LiteralPath $config -Destination $copy -Force
+  $marker.piBackups += [ordered]@{ file = $config; backup = $copy; previousId = $previousId }
+  $rewritten = [System.Text.RegularExpressions.Regex]::Replace($text, "extensionId:\s*'[a-p]{32}'", ("extensionId: '" + $id + "'"), 1)
+  [System.IO.File]::WriteAllText($config, $rewritten, $utf8)
+}
+
+[System.IO.File]::WriteAllText((Join-Path $backup "restore-manifest.json"), ($marker | ConvertTo-Json -Depth 6), $utf8)
+Write-Output ("automation-policy-install: extension {0} installed as {1}; backup {2}" -f $id, $Mode, $backup)
