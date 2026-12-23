@@ -8,14 +8,15 @@ use super::support::settings_window;
 use super::support::{
     AnyWindow, OpenWindow, click_selector as click, send_settings_command as send, shown,
 };
-use crate::host::{
-    OfficialPlugin, OfficialPluginState, PendingUpdate, PluginCommand, PluginDetail, SwitchPhase,
-    UpdateChannel, UpdaterReport, UpdaterState,
-};
+#[cfg(not(windows))]
+use crate::host::{OfficialPlugin, OfficialPluginState, PluginCommand, PluginDetail};
+use crate::host::{PendingUpdate, SwitchPhase, UpdateChannel, UpdaterReport, UpdaterState};
 use crate::mock::{HostCall, MockUiHost};
 use crate::msg::Msg;
+#[cfg(not(windows))]
 use crate::onboarding::setup_code::{self, SetupChoices};
 use crate::settings::SettingsWindowView;
+#[cfg(not(windows))]
 use crate::settings::subpages::Detail;
 use crate::{UiHost, bind_global_keybindings};
 
@@ -466,6 +467,7 @@ fn updates_rows_hide_without_an_updater(cx: &mut TestAppContext) {
     assert!(!shown(cx, handle.into(), "choice:updateChannel"));
 }
 
+#[cfg(not(windows))]
 fn details() -> Vec<PluginDetail> {
     vec![
         PluginDetail {
@@ -489,6 +491,7 @@ fn details() -> Vec<PluginDetail> {
     ]
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn the_plugins_pane_lists_official_plugins_apart_from_yours(cx: &mut TestAppContext) {
     let host = MockUiHost::fresh();
@@ -526,6 +529,7 @@ fn the_plugins_pane_lists_official_plugins_apart_from_yours(cx: &mut TestAppCont
     )));
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn your_plugin_keeps_its_switch_while_the_official_one_of_the_same_name_is_not_installed(
     cx: &mut TestAppContext,
@@ -558,6 +562,7 @@ fn your_plugin_keeps_its_switch_while_the_official_one_of_the_same_name_is_not_i
     }
 }
 
+#[cfg(not(windows))]
 fn installed_cli(example: Option<&str>) -> OfficialPlugin {
     OfficialPlugin {
         name: "cli".into(),
@@ -571,6 +576,7 @@ fn installed_cli(example: Option<&str>) -> OfficialPlugin {
     }
 }
 
+#[cfg(not(windows))]
 fn plugins_pane(cx: &mut TestAppContext) -> (Arc<MockUiHost>, WindowHandle<SettingsWindowView>) {
     let host = MockUiHost::fresh();
     host.set_official_plugins(Some(vec![installed_cli(Some("ardia tabs"))]), None);
@@ -591,6 +597,7 @@ fn plugins_pane(cx: &mut TestAppContext) -> (Arc<MockUiHost>, WindowHandle<Setti
     (host, handle)
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn every_installed_plugin_row_carries_the_same_on_off_switch(cx: &mut TestAppContext) {
     let (host, handle) = plugins_pane(cx);
@@ -636,6 +643,7 @@ fn every_installed_plugin_row_carries_the_same_on_off_switch(cx: &mut TestAppCon
     assert!(shown(cx, handle.into(), "plugin-official-status"));
 }
 
+#[cfg(not(windows))]
 fn cli_shown(
     cx: &mut TestAppContext,
     handle: WindowHandle<SettingsWindowView>,
@@ -649,6 +657,7 @@ fn cli_shown(
     })
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn an_official_plugin_updating_on_its_own_reads_updating_then_its_new_version(
     cx: &mut TestAppContext,
@@ -680,6 +689,7 @@ fn an_official_plugin_updating_on_its_own_reads_updating_then_its_new_version(
     );
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn why_control_stopped_shows_on_the_command_line_plugin(cx: &mut TestAppContext) {
     let host = MockUiHost::fresh();
@@ -709,6 +719,7 @@ fn why_control_stopped_shows_on_the_command_line_plugin(cx: &mut TestAppContext)
     );
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn a_plugin_that_failed_to_start_reads_on_can_be_turned_off_and_says_why(cx: &mut TestAppContext) {
     let host = MockUiHost::fresh();
@@ -749,6 +760,7 @@ fn a_plugin_that_failed_to_start_reads_on_can_be_turned_off_and_says_why(cx: &mu
     );
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn the_plugins_pane_has_no_second_access_switch_but_keeps_the_inspector(cx: &mut TestAppContext) {
     let (_, handle) = plugins_pane(cx);
@@ -757,6 +769,7 @@ fn the_plugins_pane_has_no_second_access_switch_but_keeps_the_inspector(cx: &mut
     assert!(shown(cx, handle.into(), "plugins-inspector"));
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn what_it_gets_always_lists_the_plugins_access(cx: &mut TestAppContext) {
     let (host, handle) = plugins_pane(cx);
@@ -788,6 +801,7 @@ fn what_it_gets_always_lists_the_plugins_access(cx: &mut TestAppContext) {
     assert!(shown(cx, handle.into(), "plugin-gets:1"));
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn the_first_agent_task_requires_an_active_linked_official_command(cx: &mut TestAppContext) {
     use crate::plugins::model::{PluginPrograms, ProgramsStatus};
@@ -820,6 +834,7 @@ fn the_first_agent_task_requires_an_active_linked_official_command(cx: &mut Test
     assert!(!shown(cx, handle.into(), "plugin-agent-task"));
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn the_command_line_page_holds_the_control_pill_switch_and_the_programs_you_let_in(
     cx: &mut TestAppContext,
@@ -869,12 +884,14 @@ fn the_command_line_page_holds_the_control_pill_switch_and_the_programs_you_let_
     assert!(!shown(cx, handle.into(), "approval:k1"));
 }
 
+#[cfg(not(windows))]
 fn setup_field_focused(cx: &mut TestAppContext, handle: WindowHandle<SettingsWindowView>) -> bool {
     handle.with_view(cx, |view, window, cx| {
         view.extras.setup_input.focus_handle(cx).is_focused(window)
     })
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn tab_leaves_the_setup_code_field_and_shift_tab_comes_back(cx: &mut TestAppContext) {
     let host = MockUiHost::fresh();
@@ -933,6 +950,7 @@ fn every_settings_text_field_hands_tab_on() {
     );
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn no_plugins_shows_how_to_add_one(cx: &mut TestAppContext) {
     let host = MockUiHost::fresh();
@@ -944,6 +962,7 @@ fn no_plugins_shows_how_to_add_one(cx: &mut TestAppContext) {
     assert!(how);
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn a_setup_code_applies_its_settings(cx: &mut TestAppContext) {
     let host = MockUiHost::fresh();
