@@ -5,6 +5,8 @@ param(
   [string]$CrxDir = "",
   [string]$PiExtensionDir = "",
   [string]$PiVendorDir = "",
+  [string[]]$PiPairingFile = @(),
+  [string]$PolicyRoot = "HKCU:\Software\Policies\Helium",
   [switch]$DryRun
 )
 
@@ -17,8 +19,10 @@ $idFile = Join-Path $CrxDir "id.txt"
 $id = if (Test-Path -LiteralPath $idFile) { (Get-Content -LiteralPath $idFile -Raw).Trim() } else { "" }
 if ($id -notmatch '^[a-p]{32}$') { throw "automation-policy-install: '$idFile' has no extension id" }
 $updateUrl = "https://raw.githubusercontent.com/lop-spec/ardia/fork/windows-stability/docs/automation-extension/update.xml"
-$policyRoot = "HKCU:\Software\Policies\Helium"
+$policyRoot = $PolicyRoot
 $settingsKey = Join-Path $policyRoot "ExtensionSettings"
+if ($policyRoot -like 'HKCU:\*') { $regPolicyPath = 'HKCU\' + $policyRoot.Substring(6) } else { $regPolicyPath = $policyRoot }
+
 $backup = [System.IO.Path]::GetFullPath($BackupDir)
 New-Item -ItemType Directory -Path $backup -Force | Out-Null
 $manifestPath = Join-Path $backup "restore-manifest.json"
@@ -44,13 +48,27 @@ foreach ($config in $configs) {
   $planned += [ordered]@{ file = $config; backup = $copy; previousId = $previousId; rewritten = $rewritten }
 }
 
+$pairingBackups = @()
+if ($PiPairingFile.Count -gt 0) {
+  $pairingBackupDir = Join-Path $backup "pairing-backup"
+  New-Item -ItemType Directory -Path $pairingBackupDir -Force | Out-Null
+  foreach ($pairing in $PiPairingFile) {
+    if (-not (Test-Path -LiteralPath $pairing -PathType Leaf)) { throw "automation-policy-install: pairing file '$pairing' is missing" }
+    $full = (Resolve-Path -LiteralPath $pairing).Path
+    $slot = [guid]::NewGuid().ToString("N")
+    $copy = Join-Path $pairingBackupDir ("pairing-" + $slot + [System.IO.Path]::GetExtension($full))
+    Copy-Item -LiteralPath $full -Destination $copy -Force
+    $pairingBackups += [ordered]@{ file = $full; backup = $copy; sha256 = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash.ToLowerInvariant() }
+  }
+}
+
 $regExe = Join-Path $env:SystemRoot "System32\reg.exe"
 $existedBefore = $false
 if (-not $DryRun) {
-  & $regExe query "HKCU\Software\Policies\Helium" 2>$null | Out-Null
+  & $regExe query $regPolicyPath 2>$null | Out-Null
   if ($LASTEXITCODE -eq 0) {
     $existedBefore = $true
-    & $regExe export "HKCU\Software\Policies\Helium" (Join-Path $backup "helium-policies.reg") /y | Out-Null
+    & $regExe export $regPolicyPath (Join-Path $backup "helium-policies.reg") /y | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "automation-policy-install: reg export failed" }
   }
 }
@@ -66,6 +84,7 @@ $marker = [ordered]@{
   policyKeyExisted = $existedBefore
   previousValue = $previousValue
   piBackups = @($planned | ForEach-Object { [ordered]@{ file = $_.file; backup = $_.backup; previousId = $_.previousId } })
+  pairingBackups = @($pairingBackups)
   completed = $false
   dryRun = [bool]$DryRun
   createdAt = (Get-Date).ToUniversalTime().ToString("o")

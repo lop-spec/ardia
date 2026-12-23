@@ -1,4 +1,5 @@
 $ErrorActionPreference = "Stop"
+$utf8 = New-Object System.Text.UTF8Encoding $false
 $repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $root = Join-Path $env:TEMP ("ardia-automation-policy-test-" + [guid]::NewGuid().ToString("N"))
 $ext = Join-Path $root "ext"
@@ -34,6 +35,38 @@ try {
     $missing = $true
   }
   if (-not $missing) { throw "missing manifest was not refused" }
+
+  $policyTestRoot = "HKCU:\Software\ArdiaForkPolicyTest-" + [guid]::NewGuid().ToString("N")
+  $policyTestSettings = Join-Path $policyTestRoot "ExtensionSettings"
+  $backup2 = Join-Path $root "backup-roundtrip"
+  $pairing = Join-Path $root "pi-background-pairing.json"
+  try {
+    New-Item -Path $policyTestSettings -Force | Out-Null
+    $originalValue = '{"installation_mode":"blocked"}'
+    Set-ItemProperty -Path $policyTestSettings -Name $id -Value $originalValue -Type String
+    Set-ItemProperty -Path $policyTestSettings -Name "other" -Value "keep" -Type String
+    [System.IO.File]::WriteAllText($pairing, '{"token":"synthetic-test-pairing"}' + "`n")
+    $originalPairing = [System.IO.File]::ReadAllText($pairing)
+    & (Join-Path $PSScriptRoot "automation-policy-install.ps1") -BackupDir $backup2 -PiExtensionDir $ext -PiVendorDir $vendor -PiPairingFile @($pairing) -PolicyRoot $policyTestRoot | Out-Null
+    $manifest2 = Get-Content -Raw (Join-Path $backup2 "restore-manifest.json") | ConvertFrom-Json
+    if ([string]$manifest2.previousValue -ne $originalValue) { throw "previous policy value was not captured" }
+    if (@($manifest2.pairingBackups).Count -ne 1) { throw "pairing backup was not recorded" }
+    $installed = (Get-ItemProperty -LiteralPath $policyTestSettings -Name $id).$id
+    if ($installed -notmatch "normal_installed") { throw "policy value was not installed" }
+    if ([System.IO.File]::ReadAllText($ext + "\pi-background-config.mjs") -notmatch $id) { throw "extension config was not rewritten in roundtrip" }
+    [System.IO.File]::WriteAllText($pairing, '{"token":"tampered"}')
+    $manifest2.completed = $false
+    [System.IO.File]::WriteAllText((Join-Path $backup2 "restore-manifest.json"), ($manifest2 | ConvertTo-Json -Depth 8), $utf8)
+    & (Join-Path $PSScriptRoot "automation-policy-uninstall.ps1") -BackupDir $backup2 -PolicyRoot $policyTestRoot | Out-Null
+    $restoredValue = (Get-ItemProperty -LiteralPath $policyTestSettings -Name $id).$id
+    if ([string]$restoredValue -ne $originalValue) { throw "previous policy value was not restored: $restoredValue" }
+    if ((Get-ItemProperty -LiteralPath $policyTestSettings -Name "other")."other" -ne "keep") { throw "unrelated policy value changed" }
+    if ([System.IO.File]::ReadAllText($pairing) -ne $originalPairing) { throw "pairing file was not restored" }
+    if ([System.IO.File]::ReadAllText($ext + "\pi-background-config.mjs") -notmatch "extensionId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'") { throw "extension config was not restored after roundtrip" }
+  } finally {
+    if (Test-Path -LiteralPath $policyTestRoot) { Remove-Item -LiteralPath $policyTestRoot -Recurse -Force -ErrorAction SilentlyContinue }
+  }
+
   Write-Output "automation-policy test: PASS"
 } finally {
   if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
