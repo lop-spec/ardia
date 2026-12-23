@@ -122,6 +122,9 @@ pub fn should_open_release_notes_after_update(
     isolated_instance: bool,
     force_release_notes: bool,
 ) -> bool {
+    if ardia_state::platform::Platform::current().is_windows() && !force_release_notes {
+        return false;
+    }
     if !updated || first_run {
         return false;
     }
@@ -344,6 +347,11 @@ impl AppCoordinator {
             isolated,
             config.force_release_notes,
         ) {
+            if ardia_state::platform::Platform::current().is_windows()
+                && !config.force_release_notes
+            {
+                self.save_release_notes_in_background(plan);
+            }
             return;
         }
         if !plan.updated {
@@ -540,9 +548,11 @@ mod tests {
 
     #[test]
     fn should_open_release_notes_after_update_gates_first_run_dev_and_isolated_instances() {
-        assert!(should_open_release_notes_after_update(
-            true, false, false, false, false
-        ));
+        let automatic = !ardia_state::platform::Platform::current().is_windows();
+        assert_eq!(
+            should_open_release_notes_after_update(true, false, false, false, false),
+            automatic
+        );
         assert!(!should_open_release_notes_after_update(
             false, false, false, false, false
         ));
@@ -675,6 +685,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 ..crate::CoordinatorConfig::default()
             },
         );
@@ -737,6 +748,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 launch_window: Some(crate::launch_open::LaunchWindow::Private),
                 ..crate::CoordinatorConfig::default()
             },
@@ -783,6 +795,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 release_notes_page: Some("https://nightly.ardia.dev/release-notes#old".into()),
                 ..crate::CoordinatorConfig::default()
             },
@@ -823,6 +836,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 release_notes_page: Some("https://?x".into()),
                 ..crate::CoordinatorConfig::default()
             },
@@ -859,6 +873,7 @@ mod tests {
                 "https://restored.example/",
                 crate::CoordinatorConfig {
                     dev_build: false,
+                    force_release_notes: true,
                     ..crate::CoordinatorConfig::default()
                 },
             );
@@ -998,7 +1013,7 @@ mod tests {
                 dev_build: false,
                 scratch: false,
                 background: false,
-                force_release_notes: false,
+                force_release_notes: true,
                 ..crate::CoordinatorConfig::default()
             },
         );
@@ -1022,6 +1037,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 ..crate::CoordinatorConfig::default()
             },
         );
@@ -1052,6 +1068,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 ..crate::CoordinatorConfig::default()
             },
         );
@@ -1189,6 +1206,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 ..crate::CoordinatorConfig::default()
             },
         );
@@ -1209,6 +1227,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 ..crate::CoordinatorConfig::default()
             },
         );
@@ -1395,7 +1414,7 @@ mod tests {
                 dev_build: false,
                 scratch: false,
                 background: false,
-                force_release_notes: false,
+                force_release_notes: true,
                 ..crate::CoordinatorConfig::default()
             },
         );
@@ -1465,6 +1484,7 @@ mod tests {
             crate::CoordinatorConfig {
                 data_dir: Some(dir.path().to_path_buf()),
                 dev_build: false,
+                force_release_notes: true,
                 app_version: Some("0.2.50-nightly.3".into()),
                 ..crate::CoordinatorConfig::default()
             },
@@ -1644,6 +1664,7 @@ mod tests {
             "https://restored.example/",
             crate::CoordinatorConfig {
                 dev_build: false,
+                force_release_notes: true,
                 ..crate::CoordinatorConfig::default()
             },
         );
