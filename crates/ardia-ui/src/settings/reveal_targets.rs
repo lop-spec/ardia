@@ -103,9 +103,14 @@ mod tests {
             enabler(When::Framed, &settings, &system),
             Some("appearance.pageFrame")
         );
+        let sync_target = if ardia_state::platform::Platform::current().is_windows() {
+            "general.syncFolder"
+        } else {
+            "general.sync"
+        };
         assert_eq!(
             target("general.syncFolder", &settings, &system).map(|row| row.id),
-            Some("general.sync")
+            Some(sync_target)
         );
         if ardia_state::platform::Platform::current().is_windows() {
             assert_eq!(
