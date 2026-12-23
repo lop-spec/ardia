@@ -2349,6 +2349,15 @@ impl App {
         self.platform.read_from_clipboard()
     }
 
+    #[allow(missing_docs)]
+    pub fn write_to_clipboard_for_window(&self, window: &Window, item: ClipboardItem) {
+        if window.is_window_active() {
+            self.write_to_system_clipboard(item);
+        } else {
+            self.write_to_clipboard(item);
+        }
+    }
+
     /// Reads data from the platform clipboard.
     pub fn read_from_clipboard(&self) -> Option<ClipboardItem> {
         match &self.private_clipboard {

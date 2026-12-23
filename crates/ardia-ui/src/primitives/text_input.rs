@@ -2240,12 +2240,7 @@ impl TextInput {
                     (self.granularity == Step::Word).then(|| selected.clone()),
                     cx,
                 );
-                let item = ClipboardItem::new_string(selected);
-                if window.is_window_active() {
-                    cx.write_to_system_clipboard(item);
-                } else {
-                    cx.write_to_clipboard(item);
-                }
+                cx.write_to_clipboard_for_window(window, ClipboardItem::new_string(selected));
                 true
             }
             None => false,

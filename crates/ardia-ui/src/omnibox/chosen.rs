@@ -5,7 +5,11 @@ use serde_json::{Map, Value, json};
 pub const SUGGESTION_CHOSEN_EVENT: &str = "suggestion_chosen";
 
 impl super::CommandPanel {
-    pub(crate) fn copy_highlighted_url(&self, cx: &mut gpui::App) -> Option<Toast> {
+    pub(crate) fn copy_highlighted_url(
+        &self,
+        window: &gpui::Window,
+        cx: &mut gpui::App,
+    ) -> Option<Toast> {
         if !self.is_open() || self.typed.trim().is_empty() {
             return None;
         }
@@ -23,7 +27,7 @@ impl super::CommandPanel {
         } else {
             crate::i18n::t("Copied URL")
         };
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        cx.write_to_clipboard_for_window(window, gpui::ClipboardItem::new_string(text));
         ardia_telemetry::counts::count("url_copies");
         Some(crate::popovers::toast::copied(
             message,

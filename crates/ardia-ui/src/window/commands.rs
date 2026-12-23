@@ -205,7 +205,7 @@ impl BrowserWindowView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !markdown && let Some(toast) = self.panel.copy_highlighted_url(cx) {
+        if !markdown && let Some(toast) = self.panel.copy_highlighted_url(window, cx) {
             self.push_toast(toast, window, cx);
             return;
         }
@@ -220,7 +220,7 @@ impl BrowserWindowView {
             if let Some(text) = link_text(&selected, markdown) {
                 ardia_telemetry::counts::count("url_copies");
                 ardia_telemetry::counts::count("url_copies_of_selected_tabs");
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                cx.write_to_clipboard_for_window(window, gpui::ClipboardItem::new_string(text));
                 let count = selected.len().to_string();
                 let message = crate::i18n::tf("Copied {count} Links", &[("count", &count)]);
                 let toast = crate::popovers::toast::copied(message, motion_clock::now_ms());

@@ -874,7 +874,7 @@ impl LittleArdiaWindowView {
                 self.host.run_app_command(self.window_id.clone(), id)
             }
             "copyUrl" => {
-                if let Some(toast) = self.panel.copy_highlighted_url(cx) {
+                if let Some(toast) = self.panel.copy_highlighted_url(window, cx) {
                     ardia_telemetry::counts::count("little_ardia_url_copies");
                     self.host.dispatch(Action::PushToast {
                         window: self.window_id.clone(),
