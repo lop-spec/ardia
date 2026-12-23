@@ -68,7 +68,7 @@ Second batch (optional levels 1–3, physical deletion): first batch complete; s
 
 ### M6 — performance work (partial)
 
-- **First-frame observer** (the clearest 1000× candidate): `third_party/gpui/gpui/src/window.rs` adds `on_first_frame_presented` (fires once on the first successful submitted draw with timing, then unsubscribes); `crates/ardia-ui/src/launch_frames.rs` uses it instead of re-subscribing on every presented frame. Unit test `first_frame_presented_fires_once_after_a_timed_presentation` covers no-timing, failed submit, first success and the persistent multi-observer (`cargo test --locked -p gpui --lib -- first_frame_presented` → 1 passed). Measured callback counts for 3,600 draws: not measured in this pass (needs probe builds and a display link).
+- **First-frame observer** (the clearest 1000× candidate): `third_party/gpui/gpui/src/window.rs` adds `on_first_frame_presented` (fires once on the first successful submitted draw with timing, then unsubscribes); `crates/ardia-ui/src/launch_frames.rs` uses it instead of re-subscribing on every presented frame. Unit tests `first_frame_presented_fires_once_after_a_timed_presentation` (no-timing, failed submit, first success, persistent multi-observer) and `first_frame_presented_fires_once_in_3600_draws` (3,600 successful presentations → 1 first-frame callback, 3,600 persistent calls) run under `cargo test --locked -p gpui --lib -- first_frame_presented` in Fork Windows CI. A real display-link probe count is still not measured; no real-device number is claimed.
 - Frame-drop, GPU/WARP matrix, startup/switch/new-tab/idle/memory targets and the 1000× receipts: not measured in this pass; no numbers are claimed.
 
 ### M7 — final build, soak and validation
