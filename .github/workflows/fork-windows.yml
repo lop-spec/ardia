@@ -85,6 +85,7 @@ jobs:
           cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- reader
           cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- release_notes
           cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- ntp_extras
+          cargo test --locked -p ardia-app --lib --config 'build.rustc-wrapper=""' -- plugins
       - name: App control and sync tests
         if: ${{ github.event_name == 'push' || inputs.mode == 'tests' || inputs.mode == 'checks' }}
         shell: bash
