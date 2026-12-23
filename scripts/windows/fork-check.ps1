@@ -32,15 +32,37 @@ Add-Type -Namespace ForkSession -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
 '@
 
+function Test-AnodeSeat([int]$session) {
+  try {
+    $anode = Join-Path $env:LOCALAPPDATA "Programs\Anode\anode.exe"
+    if (-not (Test-Path -LiteralPath $anode -PathType Leaf)) { return $false }
+    $raw = & $anode status --json 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $raw) { return $false }
+    $state = ($raw -join "`n") | ConvertFrom-Json
+    return ($state.state -eq "ready" -and $state.viewerVisible -eq $false -and $state.viewOnly -eq $true -and
+      $null -ne $state.seat -and [int]$state.seat.session -eq $session -and
+      $null -ne $state.pointerGuard -and $state.pointerGuard.installed -eq $true)
+  } catch {
+    return $false
+  }
+}
+
 function Get-SessionFacts {
   $mine = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
   $console = [int][ForkSession.Native]::WTSGetActiveConsoleSessionId()
   $explorers = @(Get-Process -Name explorer -ErrorAction SilentlyContinue | ForEach-Object { $_.SessionId })
+  $isolated = ($mine -ne $console) -and ($explorers -notcontains $mine)
+  $isolatedBy = if ($isolated) { "session" } else { $null }
+  if (-not $isolated -and $mine -ne $console -and (Test-AnodeSeat $mine)) {
+    $isolated = $true
+    $isolatedBy = "anode-seat"
+  }
   [ordered]@{
     session = $mine
     consoleSession = $console
     explorerSessions = $explorers
-    isolated = ($mine -ne $console) -and ($explorers -notcontains $mine)
+    isolated = $isolated
+    isolatedBy = $isolatedBy
   }
 }
 
