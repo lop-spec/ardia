@@ -4662,7 +4662,10 @@ mod test {
         cx.update(|cx| cx.isolate_clipboard());
         cx.update(|cx| cx.write_to_clipboard(item("private")));
         cx.update(|cx| cx.write_to_system_clipboard(item("public")));
-        assert_eq!(cx.read_from_clipboard(), Some(item("private")));
+        assert_eq!(
+            cx.update(|cx| cx.read_from_clipboard()),
+            Some(item("private"))
+        );
         let platform = cx.update(|cx| cx.platform.clone());
         let text = platform.read_from_clipboard().and_then(|item| item.text());
         assert_eq!(text.as_deref(), Some("public"));
