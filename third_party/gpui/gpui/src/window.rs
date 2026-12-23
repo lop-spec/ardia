@@ -92,7 +92,7 @@ pub use native_view::NativeViewInputStep;
 use native_view::NativeViewState;
 pub use native_view::{
     ForeignWindowShade, MAX_NATIVE_VIEW_WARP_GRID, NativeView, NativeViewDevicePlacement,
-    NativeViewId, NativeViewUnderlay, NativeViewWarp,
+    NativeViewId, NativeViewRole, NativeViewUnderlay, NativeViewWarp,
 };
 pub use visual_effect::PaintVisualEffect;
 

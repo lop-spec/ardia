@@ -1231,6 +1231,19 @@ impl PlatformWindow for WindowsWindow {
         self.native_views.attach(&self.0, id, view)
     }
 
+    unsafe fn attach_native_view_with_role(
+        &self,
+        id: NativeViewId,
+        view: std::ptr::NonNull<std::ffi::c_void>,
+        role: gpui::NativeViewRole,
+    ) -> Option<Box<dyn std::any::Any>> {
+        self.native_views.attach_as(&self.0, id, view, role)
+    }
+
+    fn set_native_view_corner_radius(&self, id: NativeViewId, radii: gpui::Corners<Pixels>) {
+        self.native_views.set_corner_radius(id, radii);
+    }
+
     fn set_focused_native_view(&self, id: Option<NativeViewId>) {
         self.native_views.set_focused(self.hwnd, id);
     }

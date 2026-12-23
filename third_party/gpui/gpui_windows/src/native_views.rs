@@ -8,9 +8,9 @@ use std::{
 };
 
 use gpui::{
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseUpEvent,
-    NativeViewDevicePlacement as NativeViewPlacement, NativeViewId, NavigationDirection, Pixels,
-    PlatformInput, Point, Scene,
+    Corners, KeyDownEvent, MouseButton, MouseDownEvent, MouseUpEvent,
+    NativeViewDevicePlacement as NativeViewPlacement, NativeViewId, NativeViewRole,
+    NavigationDirection, Pixels, PlatformInput, Point, Scene,
 };
 use windows::{
     Win32::{
@@ -30,12 +30,18 @@ type KeyDownBeforeCallback = Box<dyn FnMut(KeyDownEvent) -> bool>;
 
 const NATIVE_VIEW_HOST_CLASS_NAME: PCWSTR = w!("Zed::NativeViewHost");
 
+#[derive(Clone, Copy)]
 struct AttachedView {
     id: NativeViewId,
+    role: NativeViewRole,
+    host: HWND,
     view: HWND,
     container: HWND,
     original_parent: Option<HWND>,
+    original_owner: Option<HWND>,
     original_style: isize,
+    original_ex_style: isize,
+    corners: Corners<Pixels>,
     placement: Option<NativeViewPlacement>,
 }
 
@@ -91,6 +97,16 @@ impl NativeViews {
         id: NativeViewId,
         view: NonNull<c_void>,
     ) -> Option<Box<dyn Any>> {
+        self.attach_as(window, id, view, NativeViewRole::Embedded)
+    }
+
+    pub(crate) fn attach_as(
+        &self,
+        window: &Rc<WindowsWindowInner>,
+        id: NativeViewId,
+        view: NonNull<c_void>,
+        role: NativeViewRole,
+    ) -> Option<Box<dyn Any>> {
         let parent = window.hwnd();
         let view = HWND(view.as_ptr());
         if !unsafe { IsWindow(Some(view)) }.as_bool() || view == parent {
@@ -113,6 +129,9 @@ impl NativeViews {
         {
             log::error!("a native view is already attached to this window");
             return None;
+        }
+        if role == NativeViewRole::HostedPopup {
+            return self.attach_hosted_popup(window, id, view);
         }
         register_native_view_host_class();
         let container = unsafe {
@@ -177,16 +196,122 @@ impl NativeViews {
         }
         self.views.borrow_mut().push(AttachedView {
             id,
+            role: NativeViewRole::Embedded,
+            host: parent,
             view,
             container,
             original_parent,
+            original_owner: None,
             original_style,
+            original_ex_style: 0,
+            corners: Corners::default(),
             placement: None,
         });
         Some(Box::new(NativeViewAttachment {
             window: Rc::downgrade(window),
             id,
         }))
+    }
+
+    fn attach_hosted_popup(
+        &self,
+        window: &Rc<WindowsWindowInner>,
+        id: NativeViewId,
+        view: HWND,
+    ) -> Option<Box<dyn Any>> {
+        let parent = window.hwnd();
+        let original_parent = unsafe { GetAncestor(view, GA_PARENT) };
+        let top_level = original_parent.is_invalid()
+            || original_parent == unsafe { GetDesktopWindow() };
+        if !top_level {
+            log::error!("a hosted popup must be an engine-owned top-level window");
+            return None;
+        }
+        let original_owner = unsafe { GetWindow(view, GW_OWNER) }
+            .ok()
+            .filter(|owner| !owner.is_invalid());
+        let original_style = unsafe { get_window_long(view, GWL_STYLE) };
+        let original_ex_style = unsafe { get_window_long(view, GWL_EXSTYLE) };
+        unsafe {
+            ShowWindow(view, SW_HIDE).ok().ok();
+            set_window_long(
+                view,
+                GWL_EXSTYLE,
+                original_ex_style | WS_EX_NOACTIVATE.0 as isize,
+            );
+            set_window_long(view, GWLP_HWNDPARENT, parent.0 as isize);
+        }
+        self.views.borrow_mut().push(AttachedView {
+            id,
+            role: NativeViewRole::HostedPopup,
+            host: parent,
+            view,
+            container: HWND::default(),
+            original_parent: None,
+            original_owner,
+            original_style,
+            original_ex_style,
+            corners: Corners::default(),
+            placement: None,
+        });
+        Some(Box::new(NativeViewAttachment {
+            window: Rc::downgrade(window),
+            id,
+        }))
+    }
+
+    pub(crate) fn set_corner_radius(&self, id: NativeViewId, corners: Corners<Pixels>) {
+        let snapshot = {
+            let mut views = self.views.borrow_mut();
+            let Some(attached) = views.iter_mut().find(|attached| attached.id == id) else {
+                return;
+            };
+            if attached.corners == corners {
+                return;
+            }
+            attached.corners = corners;
+            (attached.role, attached.host, attached.view, attached.placement)
+        };
+        if snapshot.0 == NativeViewRole::HostedPopup {
+            apply_hosted(snapshot.1, snapshot.2, corners, snapshot.3);
+        }
+    }
+
+    pub(crate) fn follow_host(&self, window: HWND) {
+        let minimized = unsafe { IsIconic(window).as_bool() };
+        let hosted: Vec<(HWND, HWND, Corners<Pixels>, Option<NativeViewPlacement>)> = self
+            .views
+            .borrow()
+            .iter()
+            .filter(|attached| {
+                attached.role == NativeViewRole::HostedPopup
+                    && attached.host == window
+                    && is_still_hosted(attached)
+            })
+            .map(|attached| (attached.host, attached.view, attached.corners, attached.placement))
+            .collect();
+        for (host, view, corners, placement) in hosted {
+            if minimized {
+                unsafe { ShowWindow(view, SW_HIDE).ok().ok() };
+            } else if placement.is_some() {
+                apply_hosted(host, view, corners, placement);
+            }
+        }
+    }
+
+    pub(crate) fn hide_hosted(&self, window: HWND) {
+        let views: Vec<HWND> = self
+            .views
+            .borrow()
+            .iter()
+            .filter(|attached| {
+                attached.role == NativeViewRole::HostedPopup && attached.host == window
+            })
+            .map(|attached| attached.view)
+            .collect();
+        for view in views {
+            unsafe { ShowWindow(view, SW_HIDE).ok().ok() };
+        }
     }
 
     pub(crate) fn detach(&self, window: HWND, id: NativeViewId) {
@@ -243,20 +368,28 @@ impl NativeViews {
             if shown_order.contains(&native_view.id) {
                 continue;
             }
-            let known = self
+            let role = self
                 .views
                 .borrow()
                 .iter()
-                .any(|attached| attached.id == native_view.id);
-            if !known {
+                .find(|attached| attached.id == native_view.id)
+                .map(|attached| attached.role);
+            let Some(role) = role else {
                 continue;
-            }
-            if let Some(placement) = NativeViewPlacement::new(native_view, i32::saturating_sub) {
+            };
+            let shown = match role {
+                NativeViewRole::Embedded => true,
+                NativeViewRole::HostedPopup => native_view.opacity > 0.0,
+            };
+            if shown
+                && let Some(placement) = NativeViewPlacement::new(native_view, i32::saturating_sub)
+            {
                 shown_order.push(native_view.id);
                 placements.push((native_view.id, placement));
             }
         }
         let mut changes = Vec::new();
+        let mut hosted_changes = Vec::new();
         {
             let mut views = self.views.borrow_mut();
             for attached in views.iter_mut() {
@@ -267,12 +400,27 @@ impl NativeViews {
                     .filter(|_| is_still_hosted(attached));
                 if attached.placement != placement {
                     attached.placement = placement;
-                    changes.push((attached.container, attached.view, placement));
+                    match attached.role {
+                        NativeViewRole::Embedded => {
+                            changes.push((attached.container, attached.view, placement));
+                        }
+                        NativeViewRole::HostedPopup => {
+                            hosted_changes.push((
+                                attached.host,
+                                attached.view,
+                                attached.corners,
+                                placement,
+                            ));
+                        }
+                    }
                 }
             }
         }
         for (container, view, placement) in changes {
             apply_placement(container, view, placement);
+        }
+        for (host, view, corners, placement) in hosted_changes {
+            apply_hosted(host, view, corners, placement);
         }
         let restack = *self.stacked.borrow() != shown_order;
         if restack {
@@ -303,6 +451,7 @@ impl NativeViews {
             .borrow()
             .iter()
             .find(|attached| attached.id == id)
+            .filter(|attached| attached.role == NativeViewRole::Embedded)
             .map(|attached| attached.container)
     }
 
@@ -336,12 +485,30 @@ impl NativeViews {
         self.views
             .borrow()
             .iter()
+            .filter(|attached| attached.role == NativeViewRole::Embedded)
             .find(|attached| {
                 attached.view == hwnd
                     || attached.container == hwnd
-                    || unsafe { IsChild(attached.container, hwnd) }.as_bool()
+                    || (!attached.container.is_invalid()
+                        && unsafe { IsChild(attached.container, hwnd) }.as_bool())
             })
             .map(|attached| attached.id)
+    }
+
+    fn focus_in_any_view(&self, focus: HWND) -> bool {
+        if focus.is_invalid() {
+            return false;
+        }
+        self.views.borrow().iter().any(|attached| match attached.role {
+            NativeViewRole::Embedded => {
+                !attached.container.is_invalid()
+                    && (focus == attached.container
+                        || unsafe { IsChild(attached.container, focus) }.as_bool())
+            }
+            NativeViewRole::HostedPopup => {
+                focus == attached.view || unsafe { IsChild(attached.view, focus) }.as_bool()
+            }
+        })
     }
 
     pub(crate) fn set_focused(&self, window: HWND, id: Option<NativeViewId>) {
@@ -354,7 +521,7 @@ impl NativeViews {
                 }
             }
             None => {
-                if self.view_containing(focus).is_some() {
+                if self.focus_in_any_view(focus) {
                     unsafe { SetFocus(Some(window)).ok() };
                 }
             }
@@ -411,9 +578,16 @@ impl NativeViews {
 }
 
 fn is_still_hosted(attached: &AttachedView) -> bool {
-    unsafe {
-        IsWindow(Some(attached.view)).as_bool()
-            && GetAncestor(attached.view, GA_PARENT) == attached.container
+    match attached.role {
+        NativeViewRole::Embedded => unsafe {
+            IsWindow(Some(attached.view)).as_bool()
+                && GetAncestor(attached.view, GA_PARENT) == attached.container
+        },
+        NativeViewRole::HostedPopup => unsafe {
+            IsWindow(Some(attached.view)).as_bool()
+                && IsWindow(Some(attached.host)).as_bool()
+                && GetWindow(attached.view, GW_OWNER).ok() == Some(attached.host)
+        },
     }
 }
 
@@ -451,6 +625,10 @@ fn is_gpui_or_system_window(hwnd: HWND) -> bool {
 }
 
 fn release_view(window: HWND, attached: AttachedView) {
+    if attached.role == NativeViewRole::HostedPopup {
+        release_hosted_view(attached);
+        return;
+    }
     unsafe {
         let focus = GetFocus();
         let had_focus = IsWindow(Some(attached.container)).as_bool()
@@ -492,6 +670,86 @@ fn release_view(window: HWND, attached: AttachedView) {
         if had_focus && IsWindow(Some(window)).as_bool() && GetActiveWindow() == window {
             SetFocus(Some(window)).ok();
         }
+    }
+}
+
+fn release_hosted_view(attached: AttachedView) {
+    if !is_still_hosted(&attached) {
+        return;
+    }
+    unsafe {
+        ShowWindow(attached.view, SW_HIDE).ok().ok();
+        let owner = attached
+            .original_owner
+            .filter(|owner| IsWindow(Some(*owner)).as_bool())
+            .map_or(0, |owner| owner.0 as isize);
+        set_window_long(attached.view, GWLP_HWNDPARENT, owner);
+        set_window_long(attached.view, GWL_EXSTYLE, attached.original_ex_style);
+        set_window_long(
+            attached.view,
+            GWL_STYLE,
+            attached.original_style & !(WS_VISIBLE.0 as isize),
+        );
+        let _ = SetWindowRgn(attached.view, None, true);
+        let after = GetWindow(attached.view, GW_OWNER)
+            .ok()
+            .filter(|owner| !owner.is_invalid());
+        if after != attached.original_owner {
+            log::error!("a hosted popup could not leave its GPUI window");
+        }
+    }
+}
+
+fn set_hosted_region(view: HWND, width: i32, height: i32, corners: Corners<Pixels>, scale: f32) {
+    let radius = corners
+        .top_left
+        .0
+        .max(corners.top_right.0)
+        .max(corners.bottom_right.0)
+        .max(corners.bottom_left.0)
+        * scale;
+    unsafe {
+        if radius <= 0.5 {
+            let _ = SetWindowRgn(view, None, true);
+        } else {
+            let diameter = (radius * 2.0).round() as i32;
+            let region = CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter);
+            let _ = SetWindowRgn(view, Some(region), true);
+        }
+    }
+}
+
+fn apply_hosted(
+    host: HWND,
+    view: HWND,
+    corners: Corners<Pixels>,
+    placement: Option<NativeViewPlacement>,
+) {
+    let Some(placement) = placement else {
+        unsafe { ShowWindow(view, SW_HIDE).ok().ok() };
+        return;
+    };
+    let [cx, cy, ..] = placement.container;
+    let [vx, vy, width, height] = placement.view;
+    if width <= 0 || height <= 0 {
+        unsafe { ShowWindow(view, SW_HIDE).ok().ok() };
+        return;
+    }
+    let mut origin = POINT::default();
+    unsafe { ClientToScreen(host, &mut origin).ok().ok() };
+    let scale = unsafe { GetDpiForWindow(host) } as f32 / 96.0;
+    set_hosted_region(view, width, height, corners, scale.max(0.1));
+    unsafe {
+        SetWindowPos(
+            view,
+            None,
+            origin.x + cx + vx,
+            origin.y + cy + vy,
+            width,
+            height,
+            SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_SHOWWINDOW,
+        )
+        .ok();
     }
 }
 

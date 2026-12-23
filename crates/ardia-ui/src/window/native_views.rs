@@ -12,6 +12,7 @@ use crate::keybindings::RunReservedCommand;
 
 struct Owned {
     window: WindowId,
+    role: gpui::NativeViewRole,
     view: NativeView,
     retired_seen: u64,
     corners: Option<Corners<Pixels>>,
@@ -206,6 +207,27 @@ impl NativeViews {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<NativeView> {
+        self.attach_as(
+            tab,
+            devtools,
+            handle,
+            background,
+            gpui::NativeViewRole::Embedded,
+            window,
+            cx,
+        )
+    }
+
+    pub fn attach_as(
+        &mut self,
+        tab: &TabId,
+        devtools: bool,
+        handle: Option<NativeViewHandle>,
+        background: Hsla,
+        role: gpui::NativeViewRole,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<NativeView> {
         let me = window.window_handle().window_id();
         let slot = (tab.clone(), devtools);
         let Some(handle) = handle.filter(|handle| !handle.is_null()) else {
@@ -225,12 +247,12 @@ impl NativeViews {
         let existing = cx
             .try_global::<NativeOwners>()
             .and_then(|owners| owners.views.get(&pointer))
-            .map(|owned| (owned.window, owned.view.clone()));
+            .map(|owned| (owned.window, owned.view.clone(), owned.role));
         if !devtools {
             ardia_telemetry::journeys::view_shown(tab.as_str(), ardia_telemetry::ids::now_ms());
         }
         match existing {
-            Some((owner, view)) if owner == me => {
+            Some((owner, view, existing_role)) if owner == me && existing_role == role => {
                 view.set_background(background, cx);
                 self.slots.insert(slot, pointer);
                 return Some(view);
@@ -243,11 +265,22 @@ impl NativeViews {
             None => {}
         }
         let raw = NonNull::new(handle.as_ptr().cast::<c_void>())?;
-        let attached =
-            NativeView::try_adopt_staged(raw, window, cx).and_then(|adopted| match adopted {
-                Some(view) => Ok(view),
-                None => unsafe { NativeView::new(raw, window, cx) },
-            });
+        let attached = match role {
+            gpui::NativeViewRole::Embedded => {
+                NativeView::try_adopt_staged(raw, window, cx).and_then(|adopted| match adopted {
+                    Some(view) => Ok(view),
+                    None => unsafe { NativeView::new(raw, window, cx) },
+                })
+            }
+            gpui::NativeViewRole::HostedPopup => {
+                NativeView::try_adopt_staged_as(raw, window, cx, role).and_then(|adopted| {
+                    match adopted {
+                        Some(view) => Ok(view),
+                        None => unsafe { NativeView::new_as(raw, window, cx, role) },
+                    }
+                })
+            }
+        };
         let view = match attached {
             Ok(view) => view,
             Err(error) => {
@@ -265,6 +298,7 @@ impl NativeViews {
             pointer,
             Owned {
                 window: me,
+                role,
                 view: view.clone(),
                 retired_seen: RETIRED_LATEST.load(std::sync::atomic::Ordering::Acquire),
                 corners: None,

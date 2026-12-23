@@ -161,6 +161,17 @@ impl NativeViewDevicePlacement {
     }
 }
 
+/// How a platform view is hosted by a GPUI window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NativeViewRole {
+    /// Embedded as a child view inside the GPUI window.
+    #[default]
+    Embedded,
+    /// An engine-owned top-level popup window that GPUI only owns, places,
+    /// clips, shows and releases without reparenting it.
+    HostedPopup,
+}
+
 impl NativeViewId {
     pub(crate) const LIQUID_GLASS: Self = Self(u64::MAX);
 }
@@ -232,6 +243,7 @@ pub struct NativeView(Rc<NativeViewState>);
 
 pub(crate) struct NativeViewState {
     id: NativeViewId,
+    role: NativeViewRole,
     window: AnyWindowHandle,
     focus_handle: FocusHandle,
     background: Cell<Hsla>,
@@ -271,11 +283,31 @@ impl NativeView {
     /// views, so the caller must leave those alone and must not move the view to
     /// another superview.
     pub unsafe fn new(view: NonNull<c_void>, window: &mut Window, cx: &mut App) -> Result<Self> {
+        // SAFETY: The caller upholds the platform's requirements for `view`.
+        unsafe { Self::new_as(view, window, cx, NativeViewRole::Embedded) }
+    }
+
+    /// Like [`Self::new`], with an explicit hosting role.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the platform cannot host a view in `role`.
+    ///
+    /// # Safety
+    ///
+    /// The caller upholds the same requirements as for [`Self::new`].
+    pub unsafe fn new_as(
+        view: NonNull<c_void>,
+        window: &mut Window,
+        cx: &mut App,
+        role: NativeViewRole,
+    ) -> Result<Self> {
         let id = NativeViewId(window.next_native_view_id);
         // SAFETY: The caller upholds the platform's requirements for `view`.
-        let attachment = unsafe { window.platform_window.attach_native_view(id, view) }
-            .context("this platform cannot show native views")?;
-        Ok(Self::from_attachment(id, attachment, window, cx))
+        let attachment =
+            unsafe { window.platform_window.attach_native_view_with_role(id, view, role) }
+                .context("this platform cannot show native views")?;
+        Ok(Self::from_attachment(id, attachment, window, cx, role))
     }
 
     #[allow(missing_docs)]
@@ -284,11 +316,21 @@ impl NativeView {
         window: &mut Window,
         cx: &mut App,
     ) -> Result<Option<Self>> {
+        Self::try_adopt_staged_as(view, window, cx, NativeViewRole::Embedded)
+    }
+
+    #[allow(missing_docs)]
+    pub fn try_adopt_staged_as(
+        view: NonNull<c_void>,
+        window: &mut Window,
+        cx: &mut App,
+        role: NativeViewRole,
+    ) -> Result<Option<Self>> {
         let id = NativeViewId(window.next_native_view_id);
         let attachment = window
             .platform_window
-            .try_adopt_staged_native_view(id, view)?;
-        Ok(attachment.map(|attachment| Self::from_attachment(id, attachment, window, cx)))
+            .try_adopt_staged_native_view_with_role(id, view, role)?;
+        Ok(attachment.map(|attachment| Self::from_attachment(id, attachment, window, cx, role)))
     }
 
     fn from_attachment(
@@ -296,10 +338,12 @@ impl NativeView {
         attachment: Box<dyn Any>,
         window: &mut Window,
         cx: &mut App,
+        role: NativeViewRole,
     ) -> Self {
         window.next_native_view_id += 1;
         let state = Rc::new(NativeViewState {
             id,
+            role,
             window: window.handle,
             focus_handle: cx.focus_handle(),
             background: Cell::new(Hsla::transparent_black()),
@@ -323,6 +367,11 @@ impl NativeView {
     #[allow(missing_docs)]
     pub fn id(&self) -> NativeViewId {
         self.0.id
+    }
+
+    #[allow(missing_docs)]
+    pub fn role(&self) -> NativeViewRole {
+        self.0.role
     }
 
     pub(crate) fn window_handle(&self) -> AnyWindowHandle {
@@ -1778,6 +1827,22 @@ mod tests {
             .update(&mut cx, |view, _, _| std::mem::take(&mut view.presses))
             .unwrap();
         assert_eq!(presses, ["outside cover"]);
+    }
+
+    #[gpui::test]
+    fn a_native_view_keeps_the_role_it_was_attached_with(cx: &mut TestAppContext) {
+        let window = open_window(cx);
+        window
+            .update(cx, |_, window, cx| {
+                let raw = NonNull::new(0x1234 as *mut c_void).unwrap();
+                let embedded = unsafe { NativeView::new(raw, window, cx) }.unwrap();
+                assert_eq!(embedded.role(), NativeViewRole::Embedded);
+                let hosted =
+                    unsafe { NativeView::new_as(raw, window, cx, NativeViewRole::HostedPopup) }
+                        .unwrap();
+                assert_eq!(hosted.role(), NativeViewRole::HostedPopup);
+            })
+            .unwrap();
     }
 
     #[gpui::test]

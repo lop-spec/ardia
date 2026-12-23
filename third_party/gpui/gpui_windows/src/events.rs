@@ -227,6 +227,7 @@ impl WindowsWindowInner {
             }
         }
         crate::fast::popup_host::moved(self);
+        self.native_views.follow_host(self.hwnd());
         if let Some(mut callback) = self.state.callbacks.moved.take() {
             callback();
             self.state.callbacks.moved.set(Some(callback));
@@ -273,6 +274,7 @@ impl WindowsWindowInner {
             {
                 renderer.trim_for_minimize();
             }
+            self.native_views.hide_hosted(handle);
             return Some(0);
         }
 
@@ -293,6 +295,7 @@ impl WindowsWindowInner {
             };
 
         self.handle_size_change(new_size, scale_factor, true);
+        self.native_views.follow_host(handle);
         if restored {
             self.draw_window(handle, true);
         }
@@ -956,6 +959,9 @@ impl WindowsWindowInner {
     fn handle_activate_msg(self: &Rc<Self>, wparam: WPARAM) -> Option<isize> {
         let activated = wparam.loword() > 0;
         crate::fast::popup_host::activated(self, activated);
+        if activated {
+            self.native_views.follow_host(self.hwnd());
+        }
 
         let events = self
             .state
@@ -1040,6 +1046,7 @@ impl WindowsWindowInner {
         let is_maximized = self.state.is_maximized();
         let new_scale_factor = new_dpi / USER_DEFAULT_SCREEN_DPI as f32;
         self.state.scale_factor.set(new_scale_factor);
+        self.native_views.follow_host(handle);
         crate::fast::layers::release_tiles(&mut self.state.renderer.borrow_mut());
         self.state.border_offset.update(handle).log_err();
 

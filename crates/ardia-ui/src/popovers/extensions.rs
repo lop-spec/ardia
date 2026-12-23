@@ -172,7 +172,15 @@ pub(crate) fn popup_body(
     let handle = popup.and_then(|popup| popup.view);
 
     natives
-        .attach(&slot, false, handle, background, window, cx)
+        .attach_as(
+            &slot,
+            false,
+            handle,
+            background,
+            gpui::NativeViewRole::HostedPopup,
+            window,
+            cx,
+        )
         .map(|view| {
             view.set_round_visible_clip(true);
             natives.round(&slot, false, popup_corners(), window, cx);

@@ -1552,6 +1552,33 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
         Ok(None)
     }
 
+    #[allow(missing_docs)]
+    fn try_adopt_staged_native_view_with_role(
+        &self,
+        id: crate::NativeViewId,
+        view: std::ptr::NonNull<std::ffi::c_void>,
+        role: crate::NativeViewRole,
+    ) -> Result<Option<Box<dyn std::any::Any>>> {
+        let _ = role;
+        self.try_adopt_staged_native_view(id, view)
+    }
+
+    /// Like [`Self::attach_native_view`], with an explicit hosting role.
+    ///
+    /// # Safety
+    ///
+    /// `view` must be a live view the platform can host in `role`.
+    #[allow(missing_docs)]
+    unsafe fn attach_native_view_with_role(
+        &self,
+        id: crate::NativeViewId,
+        view: std::ptr::NonNull<std::ffi::c_void>,
+        role: crate::NativeViewRole,
+    ) -> Option<Box<dyn std::any::Any>> {
+        let _ = role;
+        unsafe { self.attach_native_view(id, view) }
+    }
+
     /// Adds a platform view beneath the window's rendered content, hidden
     /// until a drawn scene contains a [`PaintNativeView`](crate::PaintNativeView)
     /// for it. Dropping the returned value removes the view from the window.
