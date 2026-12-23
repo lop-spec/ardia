@@ -64,6 +64,8 @@ Implemented with the R0 rules: `Availability::WindowsForkRemoved` in `crates/ard
 
 Restore: revert the matching commit (`git revert <sha>`), rebuild; no data migration is involved because old keys and serialized values are never deleted. All Windows-only gates return the exact upstream behavior when the matching commit is reverted, except R10's reveal target (macOS/Linux keep `advanced.memorySaver`) and R12's forced-launch tests.
 
+Second batch (optional levels 1–3, physical deletion): first batch complete; second batch retained. Reason: it is optional and not required for the first delivery; the shared crates and plugin/sync sources are still referenced on macOS/Linux/mobile and by tests, and the Windows dependency audit (`cargo tree` + full assembly/byte diff after each physical cut) could not be completed without local Rust builds. No second-batch file was deleted.
+
 ### M6 — performance work (partial)
 
 - **First-frame observer** (the clearest 1000× candidate): `third_party/gpui/gpui/src/window.rs` adds `on_first_frame_presented` (fires once on the first successful submitted draw with timing, then unsubscribes); `crates/ardia-ui/src/launch_frames.rs` uses it instead of re-subscribing on every presented frame. Unit test `first_frame_presented_fires_once_after_a_timed_presentation` covers no-timing, failed submit, first success and the persistent multi-observer (`cargo test --locked -p gpui --lib -- first_frame_presented` → 1 passed). Measured callback counts for 3,600 draws: not measured in this pass (needs probe builds and a display link).
