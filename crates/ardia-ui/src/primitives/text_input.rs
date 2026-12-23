@@ -6655,6 +6655,37 @@ mod tests {
     }
 
     #[gpui::test]
+    fn an_active_but_hidden_window_keeps_the_private_clipboard(cx: &mut TestAppContext) {
+        let (input, cx) = field(cx, false);
+        cx.update(|window, cx| {
+            window.activate_window();
+            cx.isolate_clipboard();
+            cx.write_to_clipboard(ClipboardItem::new_string("private".into()));
+        });
+        cx.run_until_parked();
+        assert!(cx.update(|window, _| window.is_window_active()));
+        cx.simulate_visibility_change(gpui::WindowVisibility::Hidden);
+        assert!(!cx.update(|window, _| window.is_visible()));
+        input.update_in(cx, |input, window, cx| {
+            input.set_text("hello", false, cx);
+            input.select_all(&SelectAll, window, cx);
+            assert!(input.copy_selection(window, cx));
+        });
+        assert_eq!(
+            cx.update(|_, cx| cx.read_from_system_clipboard())
+                .and_then(|item| item.text())
+                .as_deref(),
+            None
+        );
+        assert_eq!(
+            cx.update(|_, cx| cx.read_from_clipboard())
+                .and_then(|item| item.text())
+                .as_deref(),
+            Some("hello")
+        );
+    }
+
+    #[gpui::test]
     fn pasting_finder_files_inserts_the_first_file_url(cx: &mut TestAppContext) {
         let (input, cx) = mac_field(cx, false);
         cx.write_to_clipboard(ClipboardItem {

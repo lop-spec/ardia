@@ -2351,7 +2351,7 @@ impl App {
 
     #[allow(missing_docs)]
     pub fn write_to_clipboard_for_window(&self, window: &Window, item: ClipboardItem) {
-        if window.is_window_active() {
+        if window.is_window_active() && window.is_visible() {
             self.write_to_system_clipboard(item);
         } else {
             self.write_to_clipboard(item);
