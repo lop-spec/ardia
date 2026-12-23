@@ -6592,10 +6592,8 @@ mod tests {
         input.update_in(cx, |input, window, cx| {
             assert!(input.copy_selection(window, cx));
         });
-        let platform = cx.update(|_, cx| cx.platform.clone());
         assert_eq!(
-            platform
-                .read_from_clipboard()
+            cx.update(|_, cx| cx.read_from_system_clipboard())
                 .and_then(|item| item.text())
                 .as_deref(),
             Some("shared")
@@ -6619,10 +6617,8 @@ mod tests {
         cx.simulate_input("hello");
         cx.simulate_keystrokes("cmd-a cmd-c");
         cx.run_until_parked();
-        let platform = cx.update(|_, cx| cx.platform.clone());
         assert_eq!(
-            platform
-                .read_from_clipboard()
+            cx.update(|_, cx| cx.read_from_system_clipboard())
                 .and_then(|item| item.text())
                 .as_deref(),
             Some("hello")

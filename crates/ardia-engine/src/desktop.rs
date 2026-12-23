@@ -372,6 +372,7 @@ pub struct ApiTransport {
     instance: u64,
     questioner: AtomicU64,
     stopped: std::sync::atomic::AtomicBool,
+    test_gate: Option<bool>,
 }
 
 fn close_late_open(host_call: HostCallFn, owner: ThreadId, args: &Value, window: u64) -> Done {
@@ -425,6 +426,9 @@ impl ApiTransport {
                 "the engine API table is missing calls".into(),
             ));
         };
+        let test_gate = api
+            .test_gate_refusal
+            .map(|gate| text_of(unsafe { gate() }).is_some_and(|text| text.is_empty()));
         Ok(Self {
             api,
             backend,
@@ -432,6 +436,7 @@ impl ApiTransport {
             instance: NEXT_TRANSPORT.fetch_add(1, Ordering::Relaxed),
             questioner: AtomicU64::new(0),
             stopped: std::sync::atomic::AtomicBool::new(false),
+            test_gate,
         })
     }
 
@@ -507,9 +512,10 @@ impl DesktopTransport for ApiTransport {
     }
 
     fn test_gate_accepted(&self) -> Option<bool> {
-        self.usable().ok()?;
-        let gate = self.api.test_gate_refusal?;
-        Some(text_of(unsafe { gate() }).is_some_and(|text| text.is_empty()))
+        if self.stopped.load(Ordering::Acquire) {
+            return None;
+        }
+        self.test_gate
     }
 
     fn host_call(&self, verb: &str, args: &Value, window: u64, done: Done) {
@@ -7820,6 +7826,59 @@ mod tests {
             test_gate_refusal: None,
             ..ArdiaEngineApi::EMPTY
         }))
+    }
+
+    unsafe extern "C" fn gate_accepts() -> *const c_char {
+        c"".as_ptr()
+    }
+
+    unsafe extern "C" fn gate_refuses() -> *const c_char {
+        c"not a test build".as_ptr()
+    }
+
+    unsafe extern "C" fn gate_is_null() -> *const c_char {
+        std::ptr::null()
+    }
+
+    fn table_with_gate(gate: Option<TestGateFn>) -> &'static ArdiaEngineApi {
+        Box::leak(Box::new(ArdiaEngineApi {
+            version: ARDIA_ENGINE_API_VERSION,
+            size: std::mem::size_of::<ArdiaEngineApi>() as u32,
+            set_event_sink: Some(table_sink),
+            host_call: Some(table_host),
+            engine_call: Some(table_engine),
+            test_gate_refusal: gate,
+            ..ArdiaEngineApi::EMPTY
+        }))
+    }
+
+    #[test]
+    fn test_gate_snapshot_requires_explicit_acceptance_and_reads_from_any_thread() {
+        let _attached = ATTACHING.lock();
+        for (gate, expected) in [
+            (Some(gate_accepts as TestGateFn), Some(true)),
+            (Some(gate_refuses as TestGateFn), Some(false)),
+            (Some(gate_is_null as TestGateFn), Some(false)),
+            (None, None),
+        ] {
+            let transport =
+                unsafe { ApiTransport::new(table_with_gate(gate), EngineBackend::Windows) }
+                    .unwrap();
+            assert_eq!(transport.test_gate_accepted(), expected);
+        }
+        let transport = std::sync::Arc::new(
+            unsafe {
+                ApiTransport::new(table_with_gate(Some(gate_accepts)), EngineBackend::Windows)
+            }
+            .unwrap(),
+        );
+        let accepted = std::thread::spawn({
+            let transport = std::sync::Arc::clone(&transport);
+            move || transport.test_gate_accepted()
+        })
+        .join()
+        .unwrap();
+        assert_eq!(accepted, Some(true));
     }
 
     #[test]
