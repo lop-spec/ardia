@@ -31,7 +31,7 @@ Implemented with the R0 rules: `Availability::WindowsForkRemoved` in `crates/ard
 
 | Item | What changed on Windows | Status |
 | --- | --- | --- |
-| R8 Containers UI | Settings rows `profiles.containers` and `profiles.containerIndicator` hidden; container sheet commands ignored; tab menu container entries empty; `containerIndicator` matrix row set to `not-applicable:removed-in-windows-fork`. Old container settings, isolation data and engine refusals are kept. | done in this pass |
+| R8 Containers UI | Settings rows `profiles.containers` and `profiles.containerIndicator` hidden; container sheet commands ignored; tab menu container entries empty; `containerIndicator` matrix row set to `not-applicable:removed-in-windows-fork`. Old container settings, isolation data and engine refusals are kept. Verified: `cargo test --locked -p ardia-ui --lib -- settings_containers container_menus` → 10 passed, 0 failed; `cargo check --locked -p ardia-app-host` ok; `node scripts/parity-check.mjs` ok. | done in this pass |
 | R1, R2, R3, R6, R7, R9, R10, R11, R12 | — | not done in this pass (see section 5) |
 | R4 Little Ardia, R5 Peek | Untouched; kept as required. | kept |
 
