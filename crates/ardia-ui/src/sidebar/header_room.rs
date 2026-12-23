@@ -41,15 +41,24 @@ pub fn centred_leading(update_width: f32, downloads_in_header: bool) -> f32 {
 }
 
 pub fn corner_over_peek(layout: &ChromeLayout) -> Option<[f32; 2]> {
-    if !layout.trailing || layout.sidebar.is_some() || layout.peek.is_none() {
+    if !layout.trailing {
         return None;
     }
+    let panel = if layout.sidebar.is_none() && layout.peek.is_some() {
+        layout.resting_peek()
+    } else if layout.sidebar.is_some()
+        && layout.peek.is_none()
+        && platform() == ardia_state::shortcuts::Platform::Windows
+    {
+        layout.sidebar?
+    } else {
+        return None;
+    };
     let settled = placement(platform(), Spot::DiaSidebar, false, layout.window_frame).corner;
     let [right, y] = layout.caption_corner?;
-    let peek = layout.resting_peek();
-    let covers_name = right - CORNER_INSET > peek.x + INDICATOR_X;
-    let room = peek.right() - right + corner_room(settled.len());
-    (covers_name && !settled.is_empty()).then_some([room, y - peek.y])
+    let covers_name = right - CORNER_INSET > panel.x + INDICATOR_X;
+    let room = panel.right() - right + corner_room(settled.len());
+    (covers_name && !settled.is_empty()).then_some([room, y - panel.y])
 }
 
 pub fn corner_claim(c: &Chrome) -> f32 {

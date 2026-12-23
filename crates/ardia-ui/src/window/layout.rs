@@ -119,7 +119,10 @@ impl ChromeLayout {
 
     fn reserve_side_panel_room_beside(&mut self, room: f32, undocked_room: f32) {
         let narrowed = (self.card.w - room).max(0.0);
-        if let Some(corner) = self.caption_corner.as_mut() {
+        if crate::window::caption_buttons::platform()
+            != ardia_state::shortcuts::Platform::Windows
+            && let Some(corner) = self.caption_corner.as_mut()
+        {
             corner[0] = (corner[0] - (self.card.w - narrowed))
                 .max(crate::window::caption_buttons::corner_floor());
         }
@@ -174,7 +177,10 @@ impl ChromeLayout {
             inner_w,
             (card.h - top - bottom).max(0.0),
         );
-        if let Some(corner) = self.caption_corner.as_mut().filter(|at| at[1] >= card.y) {
+        if crate::window::caption_buttons::platform()
+            != ardia_state::shortcuts::Platform::Windows
+            && let Some(corner) = self.caption_corner.as_mut().filter(|at| at[1] >= card.y)
+        {
             corner[0] = (corner[0] - (card.right() - self.card.right()))
                 .max(crate::window::caption_buttons::corner_floor());
             corner[1] += top;
@@ -576,7 +582,15 @@ fn docked_layout(input: LayoutInput, morph: FloatMorph) -> ChromeLayout {
             },
             window_frame,
         )
-        .then(|| caption_corner(card, row, input.full_screen))
+        .then(|| {
+            if crate::window::caption_buttons::platform()
+                == ardia_state::shortcuts::Platform::Windows
+            {
+                (!input.full_screen).then(|| [width - inset, inset + row.center])
+            } else {
+                caption_corner(card, row, input.full_screen)
+            }
+        })
         .flatten(),
         peek: peek_rect,
         edge_band: frame.edge_watch_band(),

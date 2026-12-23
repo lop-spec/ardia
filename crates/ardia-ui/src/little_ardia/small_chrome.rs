@@ -61,6 +61,15 @@ pub fn bar_trailing(window_edge_radius: f32) -> f32 {
     SMALL_INSET.max(window_edge_radius)
 }
 
+pub fn captions_trailing(frame: crate::window::caption_buttons::WindowFrame) -> f32 {
+    let platform = crate::window::caption_buttons::platform();
+    if platform == ardia_state::shortcuts::Platform::Windows && !frame.full_screen {
+        crate::window::caption_buttons::corner_room(crate::window::caption_buttons::CAPTION_COUNT)
+    } else {
+        0.0
+    }
+}
+
 pub fn buttons_width(count: usize) -> f32 {
     count as f32 * SMALL_BAR_BUTTON + count.saturating_sub(1) as f32 * SMALL_BAR_GAP
 }

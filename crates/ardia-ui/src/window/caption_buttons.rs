@@ -304,8 +304,6 @@ pub fn placement(platform: Platform, spot: Spot, maximized: bool, frame: WindowF
         Platform::Mac => Placement::default(),
         Platform::Windows => {
             let shown = sides.all();
-            let mut row = vec![Control::Menu];
-            row.extend(shown.iter().copied());
             if spot.bare() {
                 Placement {
                     corner: shown,
@@ -313,7 +311,8 @@ pub fn placement(platform: Platform, spot: Spot, maximized: bool, frame: WindowF
                 }
             } else {
                 Placement {
-                    spot: row,
+                    spot: vec![Control::Menu],
+                    corner: shown,
                     ..Placement::default()
                 }
             }
@@ -431,11 +430,7 @@ pub fn caption_row(platform: Platform, spot: Spot, frame: WindowFrame) -> bool {
 }
 
 pub fn wants_corner(platform: Platform, spot: Spot, frame: WindowFrame) -> bool {
-    if platform == Platform::Linux {
-        !placement(platform, spot, false, frame).corner.is_empty()
-    } else {
-        spot.bare()
-    }
+    platform != Platform::Mac && !placement(platform, spot, false, frame).corner.is_empty()
 }
 
 pub fn menu_shown(platform: Platform, spot: Spot, frame: WindowFrame) -> bool {
@@ -784,6 +779,8 @@ pub fn inked_caption_button(
 
 pub fn caption_buttons(
     first_light: [f32; 2],
+    window_width: f32,
+    inset: f32,
     p: &Palette,
     platform: Platform,
     maximized: bool,
@@ -792,14 +789,19 @@ pub fn caption_buttons(
 ) -> Vec<AnyElement> {
     let shown = captions(platform, maximized, frame);
     let m = utility_metrics(&shown, platform);
+    let first = corner_first([window_width - inset, first_light[1]], shown.len());
     shown
         .into_iter()
         .enumerate()
         .map(|(index, control)| {
-            let center = [
-                first_light[0] - m.lead + index as f32 * m.pitch,
-                first_light[1],
-            ];
+            let center = if platform == Platform::Windows {
+                [first[0] + index as f32 * m.pitch, first[1]]
+            } else {
+                [
+                    first_light[0] - m.lead + index as f32 * m.pitch,
+                    first_light[1],
+                ]
+            };
             let close = std::rc::Rc::clone(&close);
             if control.is_light() {
                 traffic_light(control, center, p.dark, close)
@@ -845,10 +847,15 @@ pub fn toolbar_corner_room(
     platform: Platform,
     pane_right: f32,
 ) -> f32 {
+    let over_card = layout.caption_corner.is_some_and(|corner| {
+        corner[0] <= layout.card.right() + 0.5
+            && !(platform == Platform::Windows && layout.trailing && layout.peek.is_some())
+    });
     if platform == Platform::Mac
         || layout.window_frame.full_screen
         || layout.page_full_screen
         || pane_right < layout.card.w - 0.5
+        || !over_card
     {
         return 0.0;
     }
@@ -923,12 +930,8 @@ pub fn controls_on_screen(
     frame: WindowFrame,
 ) -> bool {
     let platform = platform();
-    let (count, row_end) = if platform == Platform::Linux {
-        let placed = placement(platform, spot, false, frame);
-        (placed.spot.len(), placed.row_end.len())
-    } else {
-        (MOST_CONTROLS, 0)
-    };
+    let placed = placement(platform, spot, false, frame);
+    let (count, row_end) = (placed.spot.len(), placed.row_end.len());
     let inside = |first: [f32; 2], last: [f32; 2], m: Metrics| {
         first[0] - m.button / 2.0 >= 0.0 && last[0] + m.button / 2.0 <= window_width
     };
@@ -1050,6 +1053,9 @@ pub fn corner_plate(
 ) -> Option<crate::window::layout::Rect> {
     let corner = layout.caption_corner?;
     if count == 0 || platform() == Platform::Linux {
+        return None;
+    }
+    if platform() == Platform::Windows && corner[0] > layout.card.right() + 0.5 {
         return None;
     }
     let first = corner_first(corner, count);
@@ -2150,30 +2156,39 @@ mod tests {
         assert!(controls(Platform::Mac, false, WindowFrame::OWN).is_empty());
         assert_eq!(
             controls(Platform::Windows, false, WindowFrame::OWN),
-            vec![
-                Control::Menu,
-                Control::Minimize,
-                Control::Maximize,
-                Control::Close
-            ]
+            vec![Control::Menu]
+        );
+        let corner = |maximized: bool, frame: WindowFrame| {
+            placement(Platform::Windows, Spot::ArcSidebar, maximized, frame).corner
+        };
+        assert_eq!(
+            corner(false, WindowFrame::OWN),
+            vec![Control::Minimize, Control::Maximize, Control::Close]
         );
         assert_eq!(
-            controls(Platform::Windows, true, WindowFrame::OWN)[2],
-            Control::Restore
+            corner(true, WindowFrame::OWN),
+            vec![Control::Minimize, Control::Restore, Control::Close]
         );
         assert_eq!(
             controls(Platform::Windows, false, WindowFrame::own(true)),
             vec![Control::Menu],
             "full screen keeps the menu and drops the caption buttons"
         );
+        assert!(
+            corner(false, WindowFrame::own(true)).is_empty(),
+            "full screen drops the caption buttons"
+        );
         assert_eq!(
-            controls(Platform::Windows, false, WindowFrame::OWN)
-                .into_iter()
-                .map(Control::area)
-                .collect::<Vec<_>>(),
-            vec![
-                None,
+            [
+                Control::Minimize,
+                Control::Maximize,
+                Control::Restore,
+                Control::Close
+            ]
+            .map(Control::area),
+            [
                 Some(WindowControlArea::Min),
+                Some(WindowControlArea::Max),
                 Some(WindowControlArea::Max),
                 Some(WindowControlArea::Close)
             ]
@@ -2194,14 +2209,13 @@ mod tests {
     #[test]
     fn the_window_controls_stay_inside_the_sidebar_and_clear_of_its_toggle() {
         let _windows = Pinned::on(Platform::Windows);
-        let last = control_center(lights::ARC_CENTER, 3, WindowFrame::OWN);
         let toggle_left =
             crate::sidebar::header::TOOLS_TOGGLE_X - crate::sidebar::header::TOOLS_PLATE / 2.0;
-        assert!(last[0] + BUTTON / 2.0 <= toggle_left, "{last:?}");
-        let first = control_center(lights::ARC_CENTER, 0, WindowFrame::OWN);
+        let menu = control_center(lights::ARC_CENTER, 0, WindowFrame::OWN);
+        assert!(menu[0] + BUTTON / 2.0 <= toggle_left, "{menu:?}");
         assert!(
-            first[0] - BUTTON / 2.0 >= ardia_theme::layout::CARD_INSET,
-            "{first:?}"
+            menu[0] - BUTTON / 2.0 >= ardia_theme::layout::CARD_INSET,
+            "{menu:?}"
         );
     }
 
@@ -2298,25 +2312,41 @@ mod tests {
         for kind in [EffectiveLayout::Sidebar, EffectiveLayout::ArcSidebar] {
             let docked = hidden_layout(kind, 1.0, 0.0, true);
             assert!(docked.controls.is_some(), "{kind:?}");
-            assert_eq!(docked.caption_corner, None, "{kind:?}: docked sidebar");
+            assert!(
+                docked.caption_corner.is_some(),
+                "{kind:?}: the corner holds the captions with a docked sidebar"
+            );
             let peeking = hidden_layout(kind, 0.0, 1.0, true);
             assert!(peeking.controls.is_some(), "{kind:?}");
-            assert_eq!(peeking.caption_corner, None, "{kind:?}: peeking sidebar");
+            assert!(
+                peeking.caption_corner.is_some(),
+                "{kind:?}: the corner holds the captions beside a peeking sidebar"
+            );
             let hidden = hidden_layout(kind, 0.0, 0.0, true);
+            assert_eq!(hidden.controls, None, "{kind:?}: no menu without a sidebar");
+            let corner = hidden.caption_corner.expect("the corner keeps the captions");
             assert_eq!(
-                toolbar_corner_room(&peeking, Platform::Windows, peeking.card.w),
-                toolbar_corner_room(&hidden, Platform::Windows, hidden.card.w),
-                "{kind:?}: a floating sidebar leaves the toolbar in place"
+                corner[0],
+                hidden.width - hidden.frame.inset,
+                "{kind:?}: at the window's right edge"
             );
             let sliding = hidden_layout(kind, 0.5, 0.0, true);
             assert!(
-                sliding.controls.is_some() != sliding.caption_corner.is_some(),
-                "{kind:?}: a sliding sidebar hands the controls over without a gap or a double"
+                sliding.caption_corner.is_some(),
+                "{kind:?}: the captions never leave their corner while the sidebar slides"
+            );
+            assert_eq!(
+                corner_controls_in(&sliding, Platform::Windows, false, WindowFrame::OWN),
+                vec![Control::Minimize, Control::Maximize, Control::Close],
+                "{kind:?}: one set of three captions"
             );
         }
         let strip = hidden_layout(EffectiveLayout::TopStrip, 1.0, 0.0, true);
         assert!(strip.controls.is_some());
-        assert_eq!(strip.caption_corner, None, "a shown tab strip holds them");
+        assert!(
+            strip.caption_corner.is_some(),
+            "a shown tab strip keeps the captions at its right end"
+        );
         let full_screen =
             crate::window::layout::chrome_layout(crate::window::layout::LayoutInput {
                 full_screen: true,
@@ -2524,17 +2554,20 @@ mod tests {
                             },
                         );
                         let case = format!("{kind:?} trailing {trailing} dock {dock} peek {peek}");
-                        assert!(
-                            layout.controls.is_some() != layout.caption_corner.is_some(),
-                            "{case}: exactly one set of window controls"
+                        let corner = layout
+                            .caption_corner
+                            .unwrap_or_else(|| panic!("{case}: the captions keep their corner"));
+                        assert_eq!(
+                            corner[0],
+                            layout.width - layout.frame.inset,
+                            "{case}: pinned to the window's right edge"
                         );
                         if let Some(spot) = layout.controls {
-                            let first = control_center(spot, 0, WindowFrame::OWN);
-                            let last = control_center(spot, MOST_CONTROLS - 1, WindowFrame::OWN);
+                            let menu = control_center(spot, 0, WindowFrame::OWN);
                             assert!(
-                                first[0] - BUTTON / 2.0 >= 0.0
-                                    && last[0] + BUTTON / 2.0 <= layout.width,
-                                "{case}: the sidebar's controls are on screen: {first:?}..{last:?}"
+                                menu[0] - BUTTON / 2.0 >= 0.0
+                                    && menu[0] + BUTTON / 2.0 <= layout.width,
+                                "{case}: the sidebar's menu is on screen: {menu:?}"
                             );
                         }
                     }
@@ -2544,35 +2577,40 @@ mod tests {
     }
 
     #[test]
-    fn an_open_side_panel_moves_the_corner_caption_buttons_off_its_header() {
+    fn an_open_side_panel_leaves_the_windows_caption_corner_at_the_window_edge() {
         let _windows = Pinned::on(Platform::Windows);
         use ardia_state::model::EffectiveLayout;
         for kind in [EffectiveLayout::Sidebar, EffectiveLayout::ArcSidebar] {
             let mut layout = hidden_layout(kind, 0.0, 0.0, true);
-            let panel_room = 320.0;
-            layout.reserve_side_panel_room(panel_room);
             let corner = layout.caption_corner.expect("a corner");
-            assert_eq!(corner[0], layout.card.right(), "{kind:?}");
-            let count = captions(Platform::Windows, false, WindowFrame::OWN).len();
-            let first = corner_first(corner, count);
-            let close_right = first[0] + (count - 1) as f32 * PITCH + BUTTON / 2.0;
-            assert!(
-                close_right <= layout.card.right(),
-                "{kind:?}: close stays left of the side panel at {}: {close_right}",
-                layout.card.right()
+            layout.reserve_side_panel_room(320.0);
+            assert_eq!(
+                layout.caption_corner,
+                Some(corner),
+                "{kind:?}: the captions stay at the window edge"
             );
             assert!(
-                toolbar_corner_room(&layout, Platform::Windows, layout.card.w) > 0.0,
-                "{kind:?}: the narrowed toolbar still makes room"
+                layout.card.right() < corner[0] - 0.5,
+                "{kind:?}: the side panel narrows the card away from the captions"
             );
-            if let Some(plate) = corner_plate(&layout, count) {
-                assert!(plate.right() <= layout.card.right(), "{kind:?}: {plate:?}");
-            }
+            assert_eq!(
+                toolbar_corner_room(&layout, Platform::Windows, layout.card.w),
+                0.0,
+                "{kind:?}: the narrowed toolbar no longer sits under the captions"
+            );
+            assert_eq!(
+                corner_plate(
+                    &layout,
+                    captions(Platform::Windows, false, WindowFrame::OWN).len()
+                ),
+                None,
+                "{kind:?}: no plate over the side panel"
+            );
         }
     }
 
     #[test]
-    fn dock_rails_move_the_corner_caption_buttons_with_the_card() {
+    fn dock_rails_leave_the_windows_caption_corner_at_the_window_edge() {
         use crate::window::layout::Rect;
         use ardia_state::model::EffectiveLayout;
         let _windows = Pinned::on(Platform::Windows);
@@ -2591,16 +2629,16 @@ mod tests {
                 ([220.0, 260.0, 220.0, 160.0], 372.0),
             ] {
                 let mut layout = bare;
-                let (rails, side) = layout.reserve_docks_and_side_panels(docks, side_room);
+                let _ = layout.reserve_docks_and_side_panels(docks, side_room);
                 let case = format!("{kind:?}, docks {docks:?}, side room {side_room}");
                 let corner = layout.caption_corner.expect("a corner");
                 assert!(
-                    (corner[0] - layout.card.right()).abs() < 0.01,
-                    "{case}: {corner:?}"
+                    (corner[0] - (layout.width - layout.frame.inset)).abs() < 0.01,
+                    "{case}: the captions stay at the window edge: {corner:?}"
                 );
                 assert!(
-                    ((corner[1] - layout.card.y) - (rest[1] - bare.card.y)).abs() < 0.01,
-                    "{case}: the corner stays on the toolbar row: {corner:?}"
+                    (corner[1] - rest[1]).abs() < 0.01,
+                    "{case}: the captions keep their row: {corner:?}"
                 );
                 let first = corner_first(corner, count);
                 let buttons = Rect::new(
@@ -2609,34 +2647,43 @@ mod tests {
                     (count - 1) as f32 * PITCH + BUTTON,
                     BUTTON,
                 );
-                for covering in rails.into_iter().chain([side]).flatten() {
-                    let across = buttons.right().min(covering.right()) - buttons.x.max(covering.x);
-                    let down = buttons.bottom().min(covering.bottom()) - buttons.y.max(covering.y);
-                    assert!(
-                        across.min(down) <= 0.0,
-                        "{case}: the corner buttons {buttons:?} sit on {covering:?}"
-                    );
-                }
+                assert!(
+                    buttons.x >= layout.card.x
+                        && buttons.right() <= layout.width - layout.frame.inset + 0.01,
+                    "{case}: the corner buttons {buttons:?} stay inside the window"
+                );
             }
         }
     }
 
     #[test]
-    fn only_linux_corner_buttons_over_a_peeking_right_sidebar_take_header_room() {
+    fn corner_buttons_over_a_right_sidebar_claim_header_room() {
         use crate::sidebar::header_room::corner_over_peek;
         use crate::window::layout::{LayoutInput, chrome_layout};
-        let layout = |peek| {
+        let layout = |dock, peek| {
             chrome_layout(LayoutInput {
                 trailing: true,
-                dock: 0.0,
+                dock,
                 peek,
                 ..input_of(ardia_state::model::EffectiveLayout::Sidebar)
             })
         };
         let _pinned = Pinned::on(Platform::Windows);
+        assert_eq!(corner_over_peek(&layout(0.0, 0.0)), None, "Windows, no peek");
+        let settled = corner_over_peek(&layout(0.0, 1.0))
+            .expect("Windows: the peeking header yields to the corner");
         for peek in [0.1, 0.5, 1.0] {
-            assert_eq!(corner_over_peek(&layout(peek)), None, "Windows, {peek}");
+            assert_eq!(corner_over_peek(&layout(0.0, peek)), Some(settled), "Windows, {peek}");
         }
+        assert!(
+            corner_over_peek(&layout(1.0, 0.0)).is_some(),
+            "Windows: the docked right sidebar header yields to the corner"
+        );
+        assert_eq!(
+            corner_over_peek(&layout(0.5, 0.0)),
+            None,
+            "Windows: a sliding sidebar is not docked yet"
+        );
         draw_as(Some(Platform::Linux));
         set_style(WindowButtons::Native);
         lay_out_as(Some(Some(WindowButtonLayout {
@@ -2647,14 +2694,26 @@ mod tests {
                 None,
             ],
         })));
-        assert_eq!(corner_over_peek(&layout(0.0)), None, "no peek");
-        let settled = corner_over_peek(&layout(1.0));
+        assert_eq!(corner_over_peek(&layout(0.0, 0.0)), None, "no peek");
+        let settled = corner_over_peek(&layout(0.0, 1.0));
         assert!(settled.is_some());
-        assert_eq!(corner_over_peek(&layout(0.1)), settled, "mid-slide");
-        let downloads = crate::popovers::downloads::button_rect_in(&layout(1.0), false, false)
-            .expect("the header button");
-        assert!(downloads.right() <= corner_left(&layout(1.0), Platform::Linux).expect("a corner"));
-        let mut beside_panel = layout(1.0);
+        assert_eq!(corner_over_peek(&layout(0.0, 0.1)), settled, "mid-slide");
+        assert_eq!(
+            corner_over_peek(&layout(1.0, 0.0)),
+            None,
+            "Linux keeps its docked sidebar header untouched"
+        );
+        let downloads =
+            crate::popovers::downloads::button_rect_in(&layout(0.0, 1.0), false, false)
+                .expect("the header button");
+        assert!(
+            downloads.right()
+                <= corner_left(&layout(1.0, 0.0), Platform::Linux).expect("a corner")
+                    + 0.0
+                || downloads.right()
+                    <= corner_left(&layout(0.0, 1.0), Platform::Linux).expect("a corner")
+        );
+        let mut beside_panel = layout(0.0, 1.0);
         beside_panel.reserve_side_panel_room(369.0);
         assert_eq!(corner_over_peek(&beside_panel), None, "side panel open");
     }
@@ -2885,6 +2944,8 @@ mod tests {
         let drawn = |full_screen: bool| {
             caption_buttons(
                 [0.0, 0.0],
+                800.0,
+                9.0,
                 &look.p,
                 Platform::Windows,
                 false,

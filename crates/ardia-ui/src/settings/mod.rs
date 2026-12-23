@@ -2697,6 +2697,11 @@ impl SettingsWindowView {
         self.sub.memo.frame = Default::default();
         self.note_blocker_outage();
         self.menu_viewport = window.viewport_size();
+        let (window_width, _) = crate::scale::logical_size(window.viewport_size());
+        let caption_inset = self
+            .state
+            .settings
+            .page_frame_inset(window.is_fullscreen(), false);
         extras::pairing_probe::ensure_pairing_probe(self, cx);
         let blocks = panes::content(self);
         div()
@@ -2766,6 +2771,8 @@ impl SettingsWindowView {
             .children(containers::sheet(self))
             .children(crate::window::caption_buttons::caption_buttons(
                 ardia_theme::layout::lights::SETTINGS_CENTER,
+                window_width,
+                caption_inset,
                 &p,
                 crate::window::caption_buttons::platform(),
                 window.is_maximized(),
