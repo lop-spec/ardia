@@ -13831,6 +13831,41 @@ mod tests {
     }
 
     #[gpui::test]
+    fn first_frame_presented_fires_once_in_3600_draws(cx: &mut TestAppContext) {
+        let window = cx.add_window(|_, _| EmptyView);
+        window
+            .update(cx, |_, window, cx| {
+                let start = super::Instant::now();
+                let at = |ms| start + Duration::from_millis(ms);
+                let draw = super::DrawnFrame {
+                    origin: None,
+                    started_at: start,
+                    draw_start: at(40),
+                    layout_start: at(40),
+                    phases: Default::default(),
+                    draw_end: at(42),
+                };
+                let calls = std::rc::Rc::new(std::cell::Cell::new(0));
+                let seen = calls.clone();
+                let _subscription = window.on_first_frame_presented(move |_, _, _| {
+                    seen.set(seen.get() + 1);
+                });
+                let later = std::rc::Rc::new(std::cell::Cell::new(0));
+                let later_seen = later.clone();
+                let _persistent = window.on_frame_presented(move |_, _, _| {
+                    later_seen.set(later_seen.get() + 1);
+                });
+                for i in 0..3600u64 {
+                    window.unpresented_frame = Some(draw);
+                    window.report_frame_attempt(true, None, at(1000 + i)..at(1001 + i), None, cx);
+                }
+                assert_eq!(calls.get(), 1);
+                assert_eq!(later.get(), 3600);
+            })
+            .expect("window");
+    }
+
+    #[gpui::test]
     fn frame_activity_ends_once_when_the_platform_stops_retrying(cx: &mut TestAppContext) {
         cx.app.borrow_mut().mode = crate::app::GpuiMode::Production;
         let window = cx.add_window(|_, _| EmptyView);
