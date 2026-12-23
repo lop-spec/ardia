@@ -641,9 +641,9 @@ fn a_refused_confluence_address_is_explained_in_the_form(cx: &mut TestAppContext
         "Leave the user name and password out of the address",
     ] {
         handle
-            .update(cx, |view, _, cx| {
+            .update(cx, |view, window, cx| {
                 let refused = ConnectProgress::Done(Err(message.to_owned()));
-                super::connect::apply(view, LiveSourceId::Confluence, 0, refused, cx);
+                super::connect::apply(view, LiveSourceId::Confluence, 0, refused, window, cx);
                 cx.notify();
                 let sheet = view.automations.connect_sheet.as_ref().expect("the form");
                 assert_eq!(sheet.error.as_deref(), Some(message));

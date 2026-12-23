@@ -179,8 +179,8 @@ fn start(
     cx.spawn_in(window, async move |this, cx| {
         while let Some(step) = progress.next().await {
             let finished = matches!(step, ConnectProgress::Done(_));
-            let alive = this.update(cx, |view, cx| {
-                apply(view, source, attempt, step, cx);
+            let alive = this.update_in(cx, |view, window, cx| {
+                apply(view, source, attempt, step, window, cx);
                 cx.notify();
             });
             if alive.is_err() || finished {
@@ -196,6 +196,7 @@ pub fn apply(
     source: LiveSourceId,
     attempt: u64,
     step: ConnectProgress,
+    window: &mut Window,
     cx: &mut gpui::App,
 ) {
     let Some(sheet) = view
@@ -208,7 +209,10 @@ pub fn apply(
     };
     match step {
         ConnectProgress::Code(code) => {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(code.user_code.clone()));
+            cx.write_to_clipboard_for_window(
+                window,
+                gpui::ClipboardItem::new_string(code.user_code.clone()),
+            );
             sheet.device = Some(code);
         }
         ConnectProgress::Done(Ok(())) => view.automations.connect_sheet = None,
