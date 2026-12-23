@@ -1,5 +1,6 @@
 param(
-  [Parameter(Mandatory = $true)][string]$BackupDir
+  [Parameter(Mandatory = $true)][string]$BackupDir,
+  [switch]$DryRun
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,19 +14,21 @@ if ($id -notmatch '^[a-p]{32}$') { throw "automation-policy-uninstall: restore m
 
 $policyRoot = "HKCU:\Software\Policies\Helium"
 $settingsKey = Join-Path $policyRoot "ExtensionSettings"
-if (Test-Path -LiteralPath $settingsKey) {
-  Remove-ItemProperty -LiteralPath $settingsKey -Name $id -ErrorAction SilentlyContinue
-}
-if (-not $manifest.policyKeyExisted) {
+if (-not $DryRun) {
   if (Test-Path -LiteralPath $settingsKey) {
-    $remaining = @(Get-Item -LiteralPath $settingsKey | Select-Object -ExpandProperty Property)
-    $children = @(Get-ChildItem -LiteralPath $settingsKey)
-    if ($remaining.Count -eq 0 -and $children.Count -eq 0) { Remove-Item -LiteralPath $settingsKey -Force }
+    Remove-ItemProperty -LiteralPath $settingsKey -Name $id -ErrorAction SilentlyContinue
   }
-  if (Test-Path -LiteralPath $policyRoot) {
-    $values = @(Get-Item -LiteralPath $policyRoot | Select-Object -ExpandProperty Property)
-    $children = @(Get-ChildItem -LiteralPath $policyRoot)
-    if ($values.Count -eq 0 -and $children.Count -eq 0) { Remove-Item -LiteralPath $policyRoot -Force }
+  if (-not $manifest.policyKeyExisted) {
+    if (Test-Path -LiteralPath $settingsKey) {
+      $remaining = @(Get-Item -LiteralPath $settingsKey | Select-Object -ExpandProperty Property)
+      $children = @(Get-ChildItem -LiteralPath $settingsKey)
+      if ($remaining.Count -eq 0 -and $children.Count -eq 0) { Remove-Item -LiteralPath $settingsKey -Force }
+    }
+    if (Test-Path -LiteralPath $policyRoot) {
+      $values = @(Get-Item -LiteralPath $policyRoot | Select-Object -ExpandProperty Property)
+      $children = @(Get-ChildItem -LiteralPath $policyRoot)
+      if ($values.Count -eq 0 -and $children.Count -eq 0) { Remove-Item -LiteralPath $policyRoot -Force }
+    }
   }
 }
 
@@ -39,10 +42,12 @@ foreach ($entry in @($manifest.piBackups)) {
   }
 }
 
-$stillThere = $false
-if (Test-Path -LiteralPath $settingsKey) {
-  $value = Get-ItemProperty -LiteralPath $settingsKey -Name $id -ErrorAction SilentlyContinue
-  $stillThere = $null -ne $value
+if (-not $DryRun) {
+  $stillThere = $false
+  if (Test-Path -LiteralPath $settingsKey) {
+    $value = Get-ItemProperty -LiteralPath $settingsKey -Name $id -ErrorAction SilentlyContinue
+    $stillThere = $null -ne $value
+  }
+  if ($stillThere) { throw "automation-policy-uninstall: the policy value is still present" }
 }
-if ($stillThere) { throw "automation-policy-uninstall: the policy value is still present" }
-Write-Output ("automation-policy-uninstall: removed {0} and restored {1} Pi config file(s)" -f $id, @($manifest.piBackups).Count)
+Write-Output ("automation-policy-uninstall: removed {0} and restored {1} Pi config file(s){2}" -f $id, @($manifest.piBackups).Count, $(if ($DryRun) { " (dry run)" } else { "" }))

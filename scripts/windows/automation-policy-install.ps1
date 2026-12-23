@@ -4,7 +4,8 @@ param(
   [Parameter(Mandatory = $true)][string]$BackupDir,
   [string]$CrxDir = "",
   [string]$PiExtensionDir = "",
-  [string]$PiVendorDir = ""
+  [string]$PiVendorDir = "",
+  [switch]$DryRun
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,14 +46,16 @@ foreach ($config in $configs) {
 
 $regExe = Join-Path $env:SystemRoot "System32\reg.exe"
 $existedBefore = $false
-& $regExe query "HKCU\Software\Policies\Helium" 2>$null | Out-Null
-if ($LASTEXITCODE -eq 0) {
-  $existedBefore = $true
-  & $regExe export "HKCU\Software\Policies\Helium" (Join-Path $backup "helium-policies.reg") /y | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "automation-policy-install: reg export failed" }
+if (-not $DryRun) {
+  & $regExe query "HKCU\Software\Policies\Helium" 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) {
+    $existedBefore = $true
+    & $regExe export "HKCU\Software\Policies\Helium" (Join-Path $backup "helium-policies.reg") /y | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "automation-policy-install: reg export failed" }
+  }
 }
 $previousValue = $null
-if (Test-Path -LiteralPath $settingsKey) {
+if (-not $DryRun -and (Test-Path -LiteralPath $settingsKey)) {
   $existing = Get-ItemProperty -LiteralPath $settingsKey -Name $id -ErrorAction SilentlyContinue
   if ($existing) { $previousValue = [string]$existing.$id }
 }
@@ -64,14 +67,17 @@ $marker = [ordered]@{
   previousValue = $previousValue
   piBackups = @($planned | ForEach-Object { [ordered]@{ file = $_.file; backup = $_.backup; previousId = $_.previousId } })
   completed = $false
+  dryRun = [bool]$DryRun
   createdAt = (Get-Date).ToUniversalTime().ToString("o")
 }
 [System.IO.File]::WriteAllText($manifestPath, ($marker | ConvertTo-Json -Depth 6), $utf8)
 
-if (-not (Test-Path -LiteralPath $policyRoot)) { New-Item -Path $policyRoot -Force | Out-Null }
-if (-not (Test-Path -LiteralPath $settingsKey)) { New-Item -Path $settingsKey -Force | Out-Null }
-$entry = [ordered]@{ installation_mode = $Mode; update_url = $updateUrl } | ConvertTo-Json -Compress
-Set-ItemProperty -Path $settingsKey -Name $id -Value $entry -Type String
+if (-not $DryRun) {
+  if (-not (Test-Path -LiteralPath $policyRoot)) { New-Item -Path $policyRoot -Force | Out-Null }
+  if (-not (Test-Path -LiteralPath $settingsKey)) { New-Item -Path $settingsKey -Force | Out-Null }
+  $entry = [ordered]@{ installation_mode = $Mode; update_url = $updateUrl } | ConvertTo-Json -Compress
+  Set-ItemProperty -Path $settingsKey -Name $id -Value $entry -Type String
+}
 
 foreach ($item in $planned) {
   [System.IO.File]::WriteAllText($item.file, $item.rewritten, $utf8)
@@ -80,4 +86,4 @@ foreach ($item in $planned) {
 $marker.completed = $true
 $marker.finishedAt = (Get-Date).ToUniversalTime().ToString("o")
 [System.IO.File]::WriteAllText($manifestPath, ($marker | ConvertTo-Json -Depth 6), $utf8)
-Write-Output ("automation-policy-install: extension {0} installed as {1}; backup {2}" -f $id, $Mode, $backup)
+Write-Output ("automation-policy-install: extension {0} installed as {1}; backup {2}{3}" -f $id, $Mode, $backup, $(if ($DryRun) { " (dry run)" } else { "" }))
