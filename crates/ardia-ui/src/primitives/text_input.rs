@@ -6584,11 +6584,15 @@ mod tests {
             cx.isolate_clipboard();
             cx.write_to_clipboard(ClipboardItem::new_string("private".into()));
         });
+        cx.run_until_parked();
+        assert!(cx.update(|window, _| window.is_window_active()));
         input.update_in(cx, |input, window, cx| {
             input.set_text("hello", false, cx);
             input.select_all(&SelectAll, window, cx);
         });
         cx.deactivate_window();
+        cx.run_until_parked();
+        assert!(!cx.update(|window, _| window.is_window_active()));
         input.update_in(cx, |input, window, cx| {
             assert!(input.copy_selection(window, cx));
         });
@@ -6614,6 +6618,8 @@ mod tests {
             cx.isolate_clipboard();
             cx.write_to_clipboard(ClipboardItem::new_string("private".into()));
         });
+        cx.run_until_parked();
+        assert!(cx.update(|window, _| window.is_window_active()));
         cx.simulate_input("hello");
         cx.simulate_keystrokes("cmd-a cmd-c");
         cx.run_until_parked();
