@@ -559,6 +559,9 @@ impl AppCoordinator {
         let scratch = self.config().scratch;
         !(scratch
             && crate::cli::test_hooks_allowed(scratch)
+            && self
+                .engine()
+                .is_some_and(|engine| engine.host_is_test_instance())
             && (cfg!(test) || crate::cli::test_build_copy()))
     }
 
@@ -1339,5 +1342,60 @@ mod tests {
             book.note(false).as_deref(),
             Some("Already has a DevTools port from the command line; left as is.")
         );
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_control_gate_tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    fn gated_coordinator(scratch: bool, test_identity: bool) -> Arc<AppCoordinator> {
+        let data = tempfile::tempdir().unwrap();
+        let mut session = ardia_state::persistence::session::SessionData::fresh(Default::default());
+        session.settings.cli_control = true;
+        let store = Arc::new(ardia_state::BrowserStore::in_memory(
+            ardia_state::BrowserState::from_session(session, 1_795_000_000_000),
+            ardia_state::ids::IdGen::with_launch("windows-control-gate"),
+        ));
+        let mut engine = ardia_engine::MockBrowserEngine::started();
+        if !test_identity {
+            engine = engine.without_test_identity();
+        }
+        let engine: Arc<dyn ardia_engine::BrowserEngine> = Arc::new(engine);
+        let app = AppCoordinator::new(
+            store,
+            engine,
+            crate::coordinator::CoordinatorConfig {
+                data_dir: Some(data.path().to_path_buf()),
+                scratch,
+                ..crate::coordinator::CoordinatorConfig::default()
+            },
+        );
+        app.set_waker(|| {});
+        app.start();
+        app
+    }
+
+    #[test]
+    fn old_config_enabled_still_refuses_control_outside_scratch() {
+        let app = gated_coordinator(false, true);
+        assert!(app.control_forbidden_on_windows());
+        assert!(!app.program_control_on());
+    }
+
+    #[test]
+    fn missing_engine_test_identity_refuses_control() {
+        let app = gated_coordinator(true, false);
+        assert!(app.control_forbidden_on_windows());
+        assert!(!app.program_control_on());
+    }
+
+    #[test]
+    fn scratch_with_engine_test_identity_is_allowed_in_unit_tests() {
+        let app = gated_coordinator(true, true);
+        assert!(!app.control_forbidden_on_windows());
+        assert!(app.program_control_on());
     }
 }

@@ -45,6 +45,9 @@ impl<T: DesktopTransport> DesktopEngine<T> {
     }
 
     pub(super) fn host_reports_test_instance(&self) -> bool {
+        if let Some(accepted) = self.transport.test_gate_accepted() {
+            return accepted;
+        }
         if self.test_instance.get().is_none() && self.host_info().is_err() {
             return false;
         }

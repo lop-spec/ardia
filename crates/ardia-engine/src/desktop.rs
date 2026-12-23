@@ -109,6 +109,9 @@ fn admits(topic: &str, json: &[u8]) -> bool {
 pub trait DesktopTransport: Send + Sync + 'static {
     fn backend(&self) -> EngineBackend;
     fn has_host_calls(&self) -> bool;
+    fn test_gate_accepted(&self) -> Option<bool> {
+        None
+    }
     fn host_call(&self, verb: &str, args: &Value, window: u64, done: Done);
     fn service_dispatch(&self) -> EngineResult<(u64, AcEngineDispatch)> {
         Err(EngineError::Unsupported("dispatch engine services"))
@@ -501,6 +504,12 @@ impl DesktopTransport for ApiTransport {
 
     fn has_host_calls(&self) -> bool {
         true
+    }
+
+    fn test_gate_accepted(&self) -> Option<bool> {
+        self.usable().ok()?;
+        let gate = self.api.test_gate_refusal?;
+        Some(text_of(unsafe { gate() }).is_none_or(|text| text.is_empty()))
     }
 
     fn host_call(&self, verb: &str, args: &Value, window: u64, done: Done) {

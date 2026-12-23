@@ -428,6 +428,7 @@ pub struct MockBrowserEngine {
     gate: crate::mock_gate::ReplyGate,
     reported_backend: RwLock<EngineBackend>,
     presents_extension_windows: std::sync::atomic::AtomicBool,
+    test_instance: std::sync::atomic::AtomicBool,
 }
 
 impl Default for MockBrowserEngine {
@@ -463,6 +464,7 @@ impl MockBrowserEngine {
             gate: crate::mock_gate::ReplyGate::default(),
             reported_backend: RwLock::new(EngineBackend::Mock),
             presents_extension_windows: std::sync::atomic::AtomicBool::new(false),
+            test_instance: std::sync::atomic::AtomicBool::new(true),
         };
         engine.install_builtin_services();
         engine
@@ -476,6 +478,12 @@ impl MockBrowserEngine {
 
     pub fn reporting(self, backend: EngineBackend) -> Self {
         *self.reported_backend.write() = backend;
+        self
+    }
+
+    pub fn without_test_identity(self) -> Self {
+        self.test_instance
+            .store(false, std::sync::atomic::Ordering::Release);
         self
     }
 
@@ -1154,7 +1162,8 @@ impl MockBrowserEngine {
 
 impl BrowserEngine for MockBrowserEngine {
     fn host_is_test_instance(&self) -> bool {
-        true
+        self.test_instance
+            .load(std::sync::atomic::Ordering::Acquire)
     }
 
     fn backend(&self) -> EngineBackend {
