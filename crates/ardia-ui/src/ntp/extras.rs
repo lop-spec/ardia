@@ -93,7 +93,7 @@ pub fn peek_overlaps(peek: Option<(f32, f32)>, x: f32, width: f32) -> PeekOverla
     }
 }
 
-pub use super::ask_has_room;
+pub(crate) use super::ask_has_room;
 
 pub fn postcard_frame(width: f32) -> Rect {
     Rect::new(
