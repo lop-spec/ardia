@@ -1808,10 +1808,8 @@ fn little_bar(
         .child(
             div()
                 .absolute()
-                .right(px(
-                    bar_trailing(c.layout.window_edge_radius)
-                        + captions_trailing(c.layout.window_frame),
-                ))
+                .right(px(bar_trailing(c.layout.window_edge_radius)
+                    + captions_trailing(c.layout.window_frame)))
                 .top(px(button_top))
                 .flex()
                 .gap(px(SMALL_BAR_GAP))

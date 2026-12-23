@@ -266,12 +266,11 @@ impl NativeViews {
         }
         let raw = NonNull::new(handle.as_ptr().cast::<c_void>())?;
         let attached = match role {
-            gpui::NativeViewRole::Embedded => {
-                NativeView::try_adopt_staged(raw, window, cx).and_then(|adopted| match adopted {
+            gpui::NativeViewRole::Embedded => NativeView::try_adopt_staged(raw, window, cx)
+                .and_then(|adopted| match adopted {
                     Some(view) => Ok(view),
                     None => unsafe { NativeView::new(raw, window, cx) },
-                })
-            }
+                }),
             gpui::NativeViewRole::HostedPopup => {
                 NativeView::try_adopt_staged_as(raw, window, cx, role).and_then(|adopted| {
                     match adopted {

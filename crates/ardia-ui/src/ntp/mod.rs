@@ -1,4 +1,16 @@
 pub mod extras;
+pub(crate) fn fork_cards() -> bool {
+    !ardia_state::platform::Platform::current().is_windows()
+}
+pub(crate) fn ask_has_room(
+    size: (f32, f32),
+    bar: crate::window::layout::Rect,
+    height: f32,
+) -> bool {
+    let top = size.1 - extras::SLOT_PAD - height;
+    let right = extras::SLOT_PAD + extras::ASK_WIDTH;
+    bar.x >= right + extras::ASK_CLEAR_OF_BAR || bar.y + bar.h + extras::ASK_CLEAR_OF_BAR <= top
+}
 pub mod motion;
 pub mod personalize;
 pub mod power_up;

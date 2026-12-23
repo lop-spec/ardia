@@ -221,8 +221,8 @@ impl NativeViews {
     ) -> Option<Box<dyn Any>> {
         let parent = window.hwnd();
         let original_parent = unsafe { GetAncestor(view, GA_PARENT) };
-        let top_level = original_parent.is_invalid()
-            || original_parent == unsafe { GetDesktopWindow() };
+        let top_level =
+            original_parent.is_invalid() || original_parent == unsafe { GetDesktopWindow() };
         if !top_level {
             log::error!("a hosted popup must be an engine-owned top-level window");
             return None;
@@ -270,7 +270,12 @@ impl NativeViews {
                 return;
             }
             attached.corners = corners;
-            (attached.role, attached.host, attached.view, attached.placement)
+            (
+                attached.role,
+                attached.host,
+                attached.view,
+                attached.placement,
+            )
         };
         if snapshot.0 == NativeViewRole::HostedPopup {
             apply_hosted(snapshot.1, snapshot.2, corners, snapshot.3);
@@ -288,7 +293,14 @@ impl NativeViews {
                     && attached.host == window
                     && is_still_hosted(attached)
             })
-            .map(|attached| (attached.host, attached.view, attached.corners, attached.placement))
+            .map(|attached| {
+                (
+                    attached.host,
+                    attached.view,
+                    attached.corners,
+                    attached.placement,
+                )
+            })
             .collect();
         for (host, view, corners, placement) in hosted {
             if minimized {
@@ -499,16 +511,19 @@ impl NativeViews {
         if focus.is_invalid() {
             return false;
         }
-        self.views.borrow().iter().any(|attached| match attached.role {
-            NativeViewRole::Embedded => {
-                !attached.container.is_invalid()
-                    && (focus == attached.container
-                        || unsafe { IsChild(attached.container, focus) }.as_bool())
-            }
-            NativeViewRole::HostedPopup => {
-                focus == attached.view || unsafe { IsChild(attached.view, focus) }.as_bool()
-            }
-        })
+        self.views
+            .borrow()
+            .iter()
+            .any(|attached| match attached.role {
+                NativeViewRole::Embedded => {
+                    !attached.container.is_invalid()
+                        && (focus == attached.container
+                            || unsafe { IsChild(attached.container, focus) }.as_bool())
+                }
+                NativeViewRole::HostedPopup => {
+                    focus == attached.view || unsafe { IsChild(attached.view, focus) }.as_bool()
+                }
+            })
     }
 
     pub(crate) fn set_focused(&self, window: HWND, id: Option<NativeViewId>) {

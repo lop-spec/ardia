@@ -211,6 +211,9 @@ fn icon_glyph(view: &SettingsWindowView, icon: Option<&str>) -> AnyElement {
 }
 
 pub fn sheet(view: &SettingsWindowView) -> Vec<AnyElement> {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return Vec::new();
+    }
     let Some(sheet) = view.container_sheet.as_ref() else {
         return Vec::new();
     };

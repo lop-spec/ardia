@@ -1908,9 +1908,7 @@ impl SettingsWindowView {
                 }
             }
             other if other.starts_with(containers::COMMAND_PREFIX) => {
-                if !ardia_state::platform::Platform::current().is_windows() {
-                    self.run_container_command(other, window, cx)
-                }
+                self.run_container_command(other, window, cx)
             }
             "settings:cleanUpCustom" => self.open_clean_up_sheet(window, cx),
             "settings:cleanUpSave" => self.save_clean_up(window, cx),
@@ -2699,11 +2697,6 @@ impl SettingsWindowView {
         self.sub.memo.frame = Default::default();
         self.note_blocker_outage();
         self.menu_viewport = window.viewport_size();
-        let (window_width, _) = crate::scale::logical_size(window.viewport_size());
-        let caption_inset = self
-            .state
-            .settings
-            .page_frame_inset(window.is_fullscreen(), false);
         extras::pairing_probe::ensure_pairing_probe(self, cx);
         let blocks = panes::content(self);
         div()
@@ -2770,20 +2763,11 @@ impl SettingsWindowView {
             .when(self.rename_sheet.is_some(), |this| {
                 this.child(panes::rename_sheet(self))
             })
-            .children(if ardia_state::platform::Platform::current().is_windows() {
-                Vec::new()
-            } else {
-                containers::sheet(self)
-            })
-            .children(crate::window::caption_buttons::caption_buttons(
-                ardia_theme::layout::lights::SETTINGS_CENTER,
-                window_width,
-                caption_inset,
+            .children(containers::sheet(self))
+            .children(crate::window::caption_fork::settings_buttons(
+                window,
+                &self.state.settings,
                 &p,
-                crate::window::caption_buttons::platform(),
-                window.is_maximized(),
-                crate::window::caption_buttons::WindowFrame::of(window, window.is_fullscreen()),
-                crate::window::caption_buttons::removes_the_window(),
             ))
             .children(subpages::sheet(self, cx))
             .children(sync_sheets::sheet(self, cx))

@@ -13812,7 +13812,11 @@ mod tests {
                 });
                 window.unpresented_frame.take();
                 assert!(!window.report_frame_attempt(true, None, start..at(1), None, cx));
-                assert_eq!(calls.get(), 0, "a presentation without a new draw has no timing");
+                assert_eq!(
+                    calls.get(),
+                    0,
+                    "a presentation without a new draw has no timing"
+                );
                 window.unpresented_frame = Some(draw);
                 assert!(!window.report_frame_attempt(false, None, start..at(43), None, cx));
                 assert_eq!(calls.get(), 0, "a failed submit waits for the retry");

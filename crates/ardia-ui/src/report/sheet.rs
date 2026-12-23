@@ -456,8 +456,7 @@ impl ReportSheetView {
                         ),
                 )
             });
-        let watch = (!view.sharing && !ardia_state::platform::Platform::current().is_windows())
-            .then(|| {
+        let watch = crate::report::watch_offered(view.sharing).then(|| {
             let host = Arc::clone(&self.host);
             Checkbox::new(
                 "report-watch",

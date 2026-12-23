@@ -798,14 +798,7 @@ pub fn caption_buttons(
         .into_iter()
         .enumerate()
         .map(|(index, control)| {
-            let center = if platform == Platform::Windows {
-                [first[0] + index as f32 * m.pitch, first[1]]
-            } else {
-                [
-                    first_light[0] - m.lead + index as f32 * m.pitch,
-                    first_light[1],
-                ]
-            };
+            let center = super::caption_fork::center(platform, first, first_light, index, &m);
             let close = std::rc::Rc::clone(&close);
             if control.is_light() {
                 traffic_light(control, center, p.dark, close)
@@ -851,10 +844,7 @@ pub fn toolbar_corner_room(
     platform: Platform,
     pane_right: f32,
 ) -> f32 {
-    let over_card = layout.caption_corner.is_some_and(|corner| {
-        corner[0] <= layout.card.right() + 0.5
-            && !(platform == Platform::Windows && layout.trailing && layout.peek.is_some())
-    });
+    let over_card = super::caption_fork::over_card(layout, platform);
     if platform == Platform::Mac
         || layout.window_frame.full_screen
         || layout.page_full_screen
@@ -923,8 +913,6 @@ pub fn bar_trailing_edge(
 ) -> f32 {
     edge + toolbar_corner_room(layout, platform, bar_width)
 }
-
-pub const MOST_CONTROLS: usize = 4;
 
 pub fn controls_on_screen(
     first_light: [f32; 2],
@@ -1974,7 +1962,11 @@ mod tests {
                     Placement::default()
                 );
                 let windows = placement(Platform::Windows, spot, false, WindowFrame::OWN);
-                assert_eq!(windows.corner, vec![Minimize, Maximize, Close], "{style:?} {spot:?}");
+                assert_eq!(
+                    windows.corner,
+                    vec![Minimize, Maximize, Close],
+                    "{style:?} {spot:?}"
+                );
                 if spot.bare() {
                     assert!(windows.spot.is_empty());
                 } else {
@@ -2324,7 +2316,9 @@ mod tests {
             );
             let hidden = hidden_layout(kind, 0.0, 0.0, true);
             assert_eq!(hidden.controls, None, "{kind:?}: no menu without a sidebar");
-            let corner = hidden.caption_corner.expect("the corner keeps the captions");
+            let corner = hidden
+                .caption_corner
+                .expect("the corner keeps the captions");
             assert_eq!(
                 corner[0],
                 hidden.width - hidden.frame.inset,
@@ -2676,11 +2670,19 @@ mod tests {
             })
         };
         let _pinned = Pinned::on(Platform::Windows);
-        assert_eq!(corner_over_peek(&layout(0.0, 0.0)), None, "Windows, no peek");
+        assert_eq!(
+            corner_over_peek(&layout(0.0, 0.0)),
+            None,
+            "Windows, no peek"
+        );
         let settled = corner_over_peek(&layout(0.0, 1.0))
             .expect("Windows: the peeking header yields to the corner");
         for peek in [0.1, 0.5, 1.0] {
-            assert_eq!(corner_over_peek(&layout(0.0, peek)), Some(settled), "Windows, {peek}");
+            assert_eq!(
+                corner_over_peek(&layout(0.0, peek)),
+                Some(settled),
+                "Windows, {peek}"
+            );
         }
         assert!(
             corner_over_peek(&layout(1.0, 0.0)).is_some(),
@@ -2710,13 +2712,11 @@ mod tests {
             None,
             "Linux keeps its docked sidebar header untouched"
         );
-        let downloads =
-            crate::popovers::downloads::button_rect_in(&layout(0.0, 1.0), false, false)
-                .expect("the header button");
+        let downloads = crate::popovers::downloads::button_rect_in(&layout(0.0, 1.0), false, false)
+            .expect("the header button");
         assert!(
             downloads.right()
-                <= corner_left(&layout(1.0, 0.0), Platform::Linux).expect("a corner")
-                    + 0.0
+                <= corner_left(&layout(1.0, 0.0), Platform::Linux).expect("a corner") + 0.0
                 || downloads.right()
                     <= corner_left(&layout(0.0, 1.0), Platform::Linux).expect("a corner")
         );
@@ -2733,7 +2733,12 @@ mod tests {
         );
         assert_eq!(
             strip_peek_controls(Platform::Windows, false, WindowFrame::OWN, false),
-            vec![Control::Menu, Control::Minimize, Control::Maximize, Control::Close]
+            vec![
+                Control::Menu,
+                Control::Minimize,
+                Control::Maximize,
+                Control::Close
+            ]
         );
         let _linux = Pinned::on(Platform::Linux);
         for (style, corner_holds, peek) in [

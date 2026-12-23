@@ -93,11 +93,7 @@ pub fn peek_overlaps(peek: Option<(f32, f32)>, x: f32, width: f32) -> PeekOverla
     }
 }
 
-pub fn ask_has_room(size: (f32, f32), bar: Rect, height: f32) -> bool {
-    let top = size.1 - SLOT_PAD - height;
-    let right = SLOT_PAD + ASK_WIDTH;
-    bar.x >= right + ASK_CLEAR_OF_BAR || bar.y + bar.h + ASK_CLEAR_OF_BAR <= top
-}
+pub use super::ask_has_room;
 
 pub fn postcard_frame(width: f32) -> Rect {
     Rect::new(
@@ -918,12 +914,11 @@ impl RenderOnce for NtpExtrasLayer {
             window.request_animation_frame();
         }
         let page_open = state.notes_page;
-        let windows = ardia_state::platform::Platform::current().is_windows();
-        let ask = !windows
-            && ((self.extras.telemetry_ask_due(self.incognito, false)
-                && ask_has_room(self.size, self.bar, ASK_ESTIMATED_HEIGHT))
-                || state.leaving(Card::Ask).is_some());
-        let left = (!windows && self.extras.check_in && !self.incognito)
+        let ask = (super::fork_cards()
+            && self.extras.telemetry_ask_due(self.incognito, false)
+            && ask_has_room(self.size, self.bar, ASK_ESTIMATED_HEIGHT))
+            || state.leaving(Card::Ask).is_some();
+        let left = (super::fork_cards() && self.extras.check_in && !self.incognito)
             .then(|| check_in(&self, &ui, state, now));
         state.note_moved_cards(self.overlaps.left > 0.0, [left.is_some(), ask]);
         if ask && state.leaving(Card::Ask).is_none() && !state.ask_counted.get() {

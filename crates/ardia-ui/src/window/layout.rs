@@ -6,6 +6,7 @@ pub use traffic_lights::STRIP_LANDING_FADE;
 pub use address::{AddressChrome, ToolbarPlace};
 pub use docked_sidebar::FloatMorph;
 
+use super::caption_fork::{corner as fork_corner, pins_corner};
 use crate::content::held_viewport::HeldPageSpans;
 use crate::window::caption_buttons::WindowFrame;
 use ardia_state::model::EffectiveLayout;
@@ -119,8 +120,7 @@ impl ChromeLayout {
 
     fn reserve_side_panel_room_beside(&mut self, room: f32, undocked_room: f32) {
         let narrowed = (self.card.w - room).max(0.0);
-        if crate::window::caption_buttons::platform()
-            != ardia_state::shortcuts::Platform::Windows
+        if pins_corner()
             && let Some(corner) = self.caption_corner.as_mut()
         {
             corner[0] = (corner[0] - (self.card.w - narrowed))
@@ -177,8 +177,7 @@ impl ChromeLayout {
             inner_w,
             (card.h - top - bottom).max(0.0),
         );
-        if crate::window::caption_buttons::platform()
-            != ardia_state::shortcuts::Platform::Windows
+        if pins_corner()
             && let Some(corner) = self.caption_corner.as_mut().filter(|at| at[1] >= card.y)
         {
             corner[0] = (corner[0] - (card.right() - self.card.right()))
@@ -582,15 +581,7 @@ fn docked_layout(input: LayoutInput, morph: FloatMorph) -> ChromeLayout {
             },
             window_frame,
         )
-        .then(|| {
-            if crate::window::caption_buttons::platform()
-                == ardia_state::shortcuts::Platform::Windows
-            {
-                (!input.full_screen).then(|| [width - inset, inset + row.center])
-            } else {
-                caption_corner(card, row, input.full_screen)
-            }
-        })
+        .then(|| fork_corner(card, row, input.full_screen, width, inset))
         .flatten(),
         peek: peek_rect,
         edge_band: frame.edge_watch_band(),

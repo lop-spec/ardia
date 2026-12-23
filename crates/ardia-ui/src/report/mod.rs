@@ -256,6 +256,10 @@ pub fn field_problem(
         .map(|p| (*p, p.hint()))
 }
 
+pub fn watch_offered(sharing: bool) -> bool {
+    !sharing && !ardia_state::platform::Platform::current().is_windows()
+}
+
 pub fn watch_days(draft: &ReportDraft, sharing: bool) -> i64 {
     if sharing || draft.watch {
         WATCH_DAYS

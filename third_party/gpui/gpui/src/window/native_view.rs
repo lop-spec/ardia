@@ -304,9 +304,12 @@ impl NativeView {
     ) -> Result<Self> {
         let id = NativeViewId(window.next_native_view_id);
         // SAFETY: The caller upholds the platform's requirements for `view`.
-        let attachment =
-            unsafe { window.platform_window.attach_native_view_with_role(id, view, role) }
-                .context("this platform cannot show native views")?;
+        let attachment = unsafe {
+            window
+                .platform_window
+                .attach_native_view_with_role(id, view, role)
+        }
+        .context("this platform cannot show native views")?;
         Ok(Self::from_attachment(id, attachment, window, cx, role))
     }
 

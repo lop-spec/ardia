@@ -1,5 +1,7 @@
 mod after_events;
 pub(crate) mod deferred;
+mod local_mode;
+pub use local_mode::start_local;
 
 use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -280,31 +282,14 @@ pub fn start(config: Config) -> (Arc<Client>, ClientSession) {
     start_inner(config, false)
 }
 
-pub fn start_local(config: Config) -> (Arc<Client>, ClientSession) {
-    start_inner(config, true)
-}
-
 fn start_inner(config: Config, local: bool) -> (Arc<Client>, ClientSession) {
     if let Some(old) = set_current(None) {
         old.shutdown();
     }
-    let (client, rx) = build(config, local);
+    let (client, rx) = local_mode::build(config, local);
     let ended = client.end_lapsed_watch(now_ms());
     client.publish_initial();
-    let (jobs, job_rx) = mpsc::channel::<Job>();
-    if local {
-        drop(job_rx);
-    } else {
-        let client = client.clone();
-        let results = client.tx.clone();
-        let scope = client.scope.clone();
-        scope.start_utility("ardia-telemetry-upload", move || {
-            upload_loop(client, job_rx, results)
-        });
-    }
-    let worker = Worker::new(client.clone(), jobs);
-    let scope = client.scope.clone();
-    scope.start_utility("ardia-telemetry", move || worker.run(rx));
+    local_mode::start_workers(&client, rx, local);
     set_current(Some(client.clone()));
     if let Some((reason, turned_sharing_on)) = ended {
         client.capture_watch_ended(reason, turned_sharing_on, None);
@@ -318,42 +303,6 @@ fn start_inner(config: Config, local: bool) -> (Arc<Client>, ClientSession) {
         schedule_watch_check(&client);
     }
     (client, session)
-}
-
-fn build(config: Config, local: bool) -> (Arc<Client>, Receiver<Msg>) {
-    let (tx, rx) = mpsc::sync_channel(CHANNEL_CAPACITY);
-    let saved = Saved::read(&config.data_dir);
-    let send = SendRule::new(&config.info, config.url.as_deref());
-    let client = Arc::new(Client {
-        dir: config.data_dir.clone(),
-        info: RwLock::new(config.info),
-        saved: Mutex::new(saved),
-        revision: AtomicU64::new(0),
-        published: Mutex::new(0),
-        written: Mutex::new(0),
-        watch_steady: Mutex::new(None),
-        session: Mutex::new(String::new()),
-        history: RwLock::default(),
-        upcoming_id: Mutex::new(None),
-        tx,
-        added: Mutex::default(),
-        clears: Mutex::default(),
-        send,
-        poster: config.poster,
-        local,
-        continuing: config.continuing,
-        dropped_while_off: AtomicU64::new(0),
-        dropped_full: AtomicU64::new(0),
-        ending: AtomicBool::new(false),
-        gate: crate::gate::WriteGate::default(),
-        layout_note_lock: Mutex::new(()),
-        requests: AtomicU64::new(0),
-        dry_runs: AtomicU64::new(0),
-        post_stats: Mutex::new(None),
-        session_start: Mutex::new(None),
-        scope: crate::scope::Carried::here(),
-    });
-    (client, rx)
 }
 
 pub fn stop() {
@@ -682,10 +631,6 @@ impl Client {
 
     pub fn is_sharing(&self) -> bool {
         self.saved.lock().sharing()
-    }
-
-    pub fn is_local(&self) -> bool {
-        self.local
     }
 
     pub fn session_id(&self) -> String {
@@ -1406,13 +1351,7 @@ impl Worker {
     }
 
     fn sync_period(&mut self) {
-        if self.client.local {
-            self.queue_epoch = None;
-            self.flush_due = None;
-            self.retry_at = None;
-            self.drain = None;
-            self.events.clear();
-            self.logs.clear();
+        if local_mode::reset_local_worker(self) {
             return;
         }
         let current = consent::consent_now().map(|consent| consent.epoch().to_owned());

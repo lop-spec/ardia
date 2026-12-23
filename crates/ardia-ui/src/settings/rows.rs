@@ -190,7 +190,7 @@ pub enum When {
     GlobalShortcut,
     Haptics,
     KeepOnTop,
-    RemovedInWindowsFork,
+    ForkRemoved,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -259,9 +259,7 @@ impl Row {
         match self.when {
             When::Unavailable => false,
             When::MacOnly => ardia_state::platform::Platform::current().is_mac(),
-            When::RemovedInWindowsFork => {
-                !ardia_state::platform::Platform::current().is_windows()
-            }
+            When::ForkRemoved => !ardia_state::platform::Platform::current().is_windows(),
             When::GlassAvailable | When::Glass => crate::look::liquid_glass_available(),
             When::WebKitOffered | When::AutomaticEngine | When::WebKitInUse => system.webkit,
             When::NotDefaultBrowser => system.default_browser.is_some(),
@@ -337,9 +335,8 @@ impl Row {
             | When::NoOfficialCli
             | When::OfficialAi
             | When::GlobalShortcut
-            | When::Haptics
-            | When::KeepOnTop
-            | When::RemovedInWindowsFork => true,
+            | When::Haptics => true,
+            When::KeepOnTop | When::ForkRemoved => true,
             When::Sidebar => !top,
             When::TopTabs => top,
             When::Glass => settings.interface_style == InterfaceStyle::Glass,
@@ -745,8 +742,7 @@ pub const ROWS: &[Row] = &[
     row("general.version", General, "Updates", "Version", Control::Custom(C::Version))
         .keys("version update about check for updates now engine chromium license"),
     row("general.shareDiagnostics", General, "Privacy", crate::settings::data::SHARING_TOGGLE, Control::Custom(C::ShareDiagnostics))
-        .keys("telemetry analytics diagnostics crash share anonymous crash reports and usage stats")
-        .when(When::RemovedInWindowsFork, ""),
+        .keys("telemetry analytics diagnostics crash share anonymous crash reports and usage stats").when(When::ForkRemoved, ""),
     row("general.crashDetails", General, "Privacy", "What's sent", Link(Act::Command(crate::settings::general_subpages::OPEN_CRASH_DETAILS)))
         .says("What's sent and what's kept on this computer.")
         .keys("telemetry data collection analytics usage data what's sent"),
@@ -780,12 +776,10 @@ pub const ROWS: &[Row] = &[
         .keys("theme theme colour theme color color gradient custom theme custom colour edit theme reset theme intensity pass-through blur noise grain direction tint"),
     row("profiles.containers", Profiles, "Containers", "Containers", Control::Custom(C::Containers))
         .explains("Containers keep site data separate within this profile. Tabs in a container share its cookies and sign-ins.")
-        .keys("container containers isolated site data separate cookies sign-ins accounts banking shopping work personal")
-        .when(When::RemovedInWindowsFork, ""),
+        .keys("container containers isolated site data separate cookies sign-ins accounts banking shopping work personal").when(When::ForkRemoved, ""),
     row("profiles.containerIndicator", Profiles, "Containers", "Tab indicator", Control::Custom(C::TabIndicator))
         .says("How a tab shows which container it belongs to.")
-        .keys("tab indicator container indicator tint lines glossy container color isolated site data")
-        .when(When::RemovedInWindowsFork, ""),
+        .keys("tab indicator container indicator tint lines glossy container color isolated site data").when(When::ForkRemoved, ""),
     row("profiles.passwordManager", Profiles, "Passwords and autofill", "Password manager", Control::Custom(C::PasswordManager))
         .says("Ardia's own, a plugin, or none for an extension.")
         .keys("password manager passwords app passkeys verification codes"),
@@ -1191,8 +1185,7 @@ pub const ROWS: &[Row] = &[
         .keys("chrome://settings font font size fonts accessibility languages chrome settings"),
     row("advanced.memorySaver", Advanced, "Performance", "Memory Saver", Control::Custom(C::MemorySaver))
         .explains("How hard Ardia works to free memory.")
-        .keys("sleep sleeping tabs tab sleeping discard hibernate memory ram inactive tabs unload suspend performance moderate balanced maximum memory savings profiles launch extensions lazy defer load profiles when opened idle inactive timeout unload inactive profiles")
-        .when(When::RemovedInWindowsFork, ""),
+        .keys("sleep sleeping tabs tab sleeping discard hibernate memory ram inactive tabs unload suspend performance moderate balanced maximum memory savings profiles launch extensions lazy defer load profiles when opened idle inactive timeout unload inactive profiles").when(When::ForkRemoved, ""),
     row("advanced.sleepUnusedTabsAfter", Advanced, "Performance", "Sleep tabs unused for", Popup("sleepUnusedTabsAfter", SLEEP_UNUSED))
         .explains("Includes pinned tabs. A sleeping tab sends no notifications until you open it.")
         .keys("sleep unload unused tabs inactive tabs pinned tabs idle tabs discard free memory ram timeout after hours suspend hibernate memory saver")
@@ -1698,10 +1691,18 @@ mod tests {
             assert!(has_hit(query, &settings, id), "{query}");
         }
         if windows {
-            assert!(!has_hit("unused tabs", &settings, "advanced.sleepUnusedTabsAfter"));
+            assert!(!has_hit(
+                "unused tabs",
+                &settings,
+                "advanced.sleepUnusedTabsAfter"
+            ));
             assert!(!has_hit("memory saver", &settings, "advanced.memorySaver"));
         } else {
-            assert!(has_hit("unused tabs", &settings, "advanced.sleepUnusedTabsAfter"));
+            assert!(has_hit(
+                "unused tabs",
+                &settings,
+                "advanced.sleepUnusedTabsAfter"
+            ));
         }
         assert_eq!(
             top_hit("mouse gestures", &settings),
