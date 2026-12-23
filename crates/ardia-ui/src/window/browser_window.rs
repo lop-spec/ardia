@@ -475,6 +475,9 @@ impl BrowserWindowView {
             }),
             cx.observe_window_activation(window, |this, window, cx| {
                 this.host.window_activation_changed();
+                if window.is_window_active() {
+                    cx.share_clipboard();
+                }
                 crate::keybindings::plugins::note_window_activation(
                     window.window_handle().window_id(),
                     window.is_window_active(),

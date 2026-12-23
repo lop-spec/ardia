@@ -2339,6 +2339,11 @@ impl App {
         self.private_clipboard.get_or_insert_default();
     }
 
+    #[allow(missing_docs)]
+    pub fn share_clipboard(&mut self) {
+        self.private_clipboard = None;
+    }
+
     /// Reads data from the platform clipboard.
     pub fn read_from_clipboard(&self) -> Option<ClipboardItem> {
         match &self.private_clipboard {
@@ -4634,6 +4639,18 @@ mod test {
             Some(item("private"))
         );
         assert_eq!(cx.read_from_clipboard(), Some(item("shared")));
+    }
+
+    #[gpui::test]
+    fn sharing_the_clipboard_reaches_the_platform_again(cx: &mut TestAppContext) {
+        let item = |text: &str| ClipboardItem::new_string(text.into());
+        cx.update(|cx| cx.write_to_clipboard(item("shared")));
+        cx.update(|cx| cx.isolate_clipboard());
+        cx.update(|cx| cx.write_to_clipboard(item("private")));
+        cx.update(|cx| cx.share_clipboard());
+        assert_eq!(cx.read_from_clipboard(), Some(item("shared")));
+        cx.update(|cx| cx.write_to_clipboard(item("public")));
+        assert_eq!(cx.read_from_clipboard(), Some(item("public")));
     }
 
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
