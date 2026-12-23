@@ -4331,6 +4331,23 @@ impl Window {
             }))
     }
 
+    pub fn on_first_frame_presented(
+        &self,
+        callback: impl FnOnce(&WindowFrameTiming, &mut Window, &mut App) + 'static,
+    ) -> Subscription {
+        let mut callback = Some(callback);
+        self.frame_presented_observers
+            .insert(Box::new(move |activity, window, cx| {
+                let Some(timing) = activity.and_then(|event| event.timing.as_ref()) else {
+                    return true;
+                };
+                if let Some(callback) = callback.take() {
+                    callback(timing, window, cx);
+                }
+                false
+            }))
+    }
+
     /// Registers a callback invoked on the main thread with each input's
     /// latency to the display, as the platform measures it: on macOS 14 and
     /// later, scrolls and pinches drawn by the window's `CAMetalDisplayLink`.
@@ -13764,6 +13781,48 @@ mod tests {
         assert_eq!(frames.len(), 4);
         assert_eq!(ends.get(), 1);
         assert!(frames[2].1.unwrap().line() < frames[3].1.unwrap().line());
+    }
+
+    #[gpui::test]
+    fn first_frame_presented_fires_once_after_a_timed_presentation(cx: &mut TestAppContext) {
+        let window = cx.add_window(|_, _| EmptyView);
+        window
+            .update(cx, |_, window, cx| {
+                let start = super::Instant::now();
+                let at = |ms| start + Duration::from_millis(ms);
+                let draw = super::DrawnFrame {
+                    origin: None,
+                    started_at: start,
+                    draw_start: at(40),
+                    layout_start: at(40),
+                    phases: Default::default(),
+                    draw_end: at(42),
+                };
+                let calls = std::rc::Rc::new(std::cell::Cell::new(0));
+                let seen = calls.clone();
+                let _subscription = window.on_first_frame_presented(move |timing, _, _| {
+                    assert_eq!(timing.draw_start, at(40));
+                    seen.set(seen.get() + 1);
+                });
+                let later = std::rc::Rc::new(std::cell::Cell::new(0));
+                let later_seen = later.clone();
+                let _persistent = window.on_frame_presented(move |_, _, _| {
+                    later_seen.set(later_seen.get() + 1);
+                });
+                window.unpresented_frame.take();
+                assert!(!window.report_frame_attempt(true, None, start..at(1), None, cx));
+                assert_eq!(calls.get(), 0, "a presentation without a new draw has no timing");
+                window.unpresented_frame = Some(draw);
+                assert!(!window.report_frame_attempt(false, None, start..at(43), None, cx));
+                assert_eq!(calls.get(), 0, "a failed submit waits for the retry");
+                window.report_frame_attempt(true, None, at(43)..at(44), None, cx);
+                assert_eq!(calls.get(), 1);
+                window.unpresented_frame = Some(draw);
+                window.report_frame_attempt(true, None, at(144)..at(145), None, cx);
+                assert_eq!(calls.get(), 1, "the one-shot observer removes itself");
+                assert_eq!(later.get(), 2, "other observers keep receiving frames");
+            })
+            .expect("window");
     }
 
     #[gpui::test]

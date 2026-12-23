@@ -45,14 +45,15 @@ pub fn watch_journey_frames(window: &Window) {
 }
 
 pub fn watch_first_window(window: &Window, host: std::sync::Weak<dyn crate::host::UiHost>) {
-    if WATCHING.swap(true, Ordering::AcqRel) {
+    if WATCHING.load(Ordering::Acquire) {
         return;
     }
     window
-        .on_frame_presented(move |_, _, cx| {
+        .on_first_frame_presented(move |_, _, cx| {
             if !note_content(now_ms()) {
                 return;
             }
+            WATCHING.store(true, Ordering::Release);
             let painted = Instant::now();
             let host = host.clone();
             cx.spawn(async move |cx| {
