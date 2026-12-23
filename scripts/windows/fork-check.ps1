@@ -397,6 +397,8 @@ foreach ($name in $Case) {
   } elseif ($name -eq "smoke") {
     if (-not $Candidate) {
       $verdict = Write-CaseVerdict $caseDir $name "BLOCKED" "smoke needs -Candidate" $checks
+    } elseif (-not (Test-Path -LiteralPath (Join-Path $Candidate "Ardia.exe") -PathType Leaf)) {
+      $verdict = Write-CaseVerdict $caseDir $name "BLOCKED" "smoke needs -Candidate with Ardia.exe, ArdiaApp.dll and chrome.dll" $checks
     } elseif (-not $facts.isolated) {
       $verdict = Write-CaseVerdict $caseDir $name "BLOCKED" ("smoke launches a window; current session {0} is not isolated" -f $facts.session) $checks
     } else {

@@ -3,7 +3,8 @@ param(
   [Parameter(Mandatory = $true)][string]$DataDir,
   [switch]$WaitReady,
   [int]$TimeoutSeconds = 120,
-  [string]$Out = ""
+  [string]$Out = "",
+  [string]$ApprovedHashes = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -78,6 +79,45 @@ foreach ($name in @("Ardia.exe", "ArdiaApp.dll", "chrome.dll")) {
   }
 }
 
+function Get-CachedFileHash([string]$path) {
+  $full = [System.IO.Path]::GetFullPath($path)
+  if ($env:FORK_HASH_CACHE -and (Test-Path -LiteralPath $env:FORK_HASH_CACHE -PathType Leaf)) {
+    try {
+      $cache = Get-Content -LiteralPath $env:FORK_HASH_CACHE -Raw | ConvertFrom-Json
+      $known = $cache.PSObject.Properties[$full]
+      if ($known -and $known.Value) { return ([string]$known.Value).ToLowerInvariant() }
+    } catch { }
+  }
+  return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+$hashes = [ordered]@{}
+foreach ($name in @("Ardia.exe", "ArdiaApp.dll", "chrome.dll")) {
+  $hashes[$name] = Get-CachedFileHash (Join-Path $appRoot $name)
+}
+if ($ApprovedHashes) {
+  if (-not (Test-Path -LiteralPath $ApprovedHashes -PathType Leaf)) { Fail "approved hashes file '$ApprovedHashes' does not exist" }
+  try {
+    $approved = Get-Content -LiteralPath $ApprovedHashes -Raw | ConvertFrom-Json
+  } catch {
+    Fail "approved hashes file '$ApprovedHashes' is not valid JSON"
+  }
+  $expected = $approved.hashes
+  if (-not $expected -and $approved.candidate -and $approved.candidate.hashes) { $expected = $approved.candidate.hashes }
+  if (-not $expected) { $expected = $approved }
+  foreach ($name in @("Ardia.exe", "ArdiaApp.dll", "chrome.dll")) {
+    $want = $null
+    if ($expected -is [System.Management.Automation.PSCustomObject]) {
+      $entry = $expected.PSObject.Properties[$name]
+      if ($entry) { $want = $entry.Value }
+    } else {
+      $want = $expected[$name]
+    }
+    if (-not $want) { Fail "approved hashes file has no entry for $name" }
+    $want = ([string]$want).Trim().ToLowerInvariant() -replace "^sha256:", ""
+    if ($hashes[$name] -ne $want) { Fail ("hash mismatch for {0}: {1} is not the approved {2}" -f $name, $hashes[$name], $want) }
+  }
+}
+
 if (-not [System.IO.Path]::IsPathRooted($DataDir)) { Fail "-DataDir must be an absolute path" }
 $dataRoot = [System.IO.Path]::GetFullPath($DataDir).TrimEnd('\')
 if ($dataRoot.Length -lt 4) { Fail "-DataDir '$DataDir' is too short" }
@@ -107,21 +147,6 @@ if (Test-Path -LiteralPath $dataRoot) {
 }
 
 $exe = Join-Path $appRoot "Ardia.exe"
-function Get-CachedFileHash([string]$path) {
-  $full = [System.IO.Path]::GetFullPath($path)
-  if ($env:FORK_HASH_CACHE -and (Test-Path -LiteralPath $env:FORK_HASH_CACHE -PathType Leaf)) {
-    try {
-      $cache = Get-Content -LiteralPath $env:FORK_HASH_CACHE -Raw | ConvertFrom-Json
-      $known = $cache.PSObject.Properties[$full]
-      if ($known -and $known.Value) { return ([string]$known.Value).ToLowerInvariant() }
-    } catch { }
-  }
-  return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
-}
-$hashes = [ordered]@{}
-foreach ($name in @("Ardia.exe", "ArdiaApp.dll", "chrome.dll")) {
-  $hashes[$name] = Get-CachedFileHash (Join-Path $appRoot $name)
-}
 
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = $exe
@@ -149,6 +174,8 @@ $record = [ordered]@{
   debugPort = $null
   startedAt = (Get-Date).ToUniversalTime().ToString("o")
   hashes = $hashes
+  hashPinned = [bool]$ApprovedHashes
+  approvedHashes = $(if ($ApprovedHashes) { [System.IO.Path]::GetFullPath($ApprovedHashes) } else { $null })
 }
 
 if ($WaitReady) {

@@ -43,6 +43,22 @@ try {
   Assert ($code -ne 0) "start-fork refuses a folder without Ardia.exe"
   Assert (($captured -join " ") -match "is not a folder|has no Ardia.exe") "start-fork explains the missing executable"
 
+  $fakeApp = Join-Path $root "fake-app"
+  New-Item -ItemType Directory -Path $fakeApp -Force | Out-Null
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+  foreach ($name in @("Ardia.exe", "ArdiaApp.dll", "chrome.dll")) {
+    [System.IO.File]::WriteAllText((Join-Path $fakeApp $name), $name, $utf8)
+  }
+  $approved = Join-Path $root "approved.json"
+  $zeros = @{ "Ardia.exe" = ("0" * 64); "ArdiaApp.dll" = ("0" * 64); "chrome.dll" = ("0" * 64) }
+  [System.IO.File]::WriteAllText($approved, (ConvertTo-Json @{ hashes = $zeros }), $utf8)
+  $ErrorActionPreference = "Continue"
+  $captured = & powershell -NoProfile -ExecutionPolicy Bypass -File $start -App $fakeApp -DataDir (Join-Path $root "fake-data") -ApprovedHashes $approved 2>&1
+  $code = $LASTEXITCODE
+  $ErrorActionPreference = $previous
+  Assert ($code -ne 0) "start-fork refuses unapproved hashes"
+  Assert (($captured -join " ") -match "hash mismatch") "start-fork explains the hash mismatch"
+
   Write-Output "fork-check.test: PASS"
 } finally {
   if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
