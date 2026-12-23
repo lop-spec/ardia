@@ -509,7 +509,7 @@ impl DesktopTransport for ApiTransport {
     fn test_gate_accepted(&self) -> Option<bool> {
         self.usable().ok()?;
         let gate = self.api.test_gate_refusal?;
-        Some(text_of(unsafe { gate() }).is_none_or(|text| text.is_empty()))
+        Some(text_of(unsafe { gate() }).is_some_and(|text| text.is_empty()))
     }
 
     fn host_call(&self, verb: &str, args: &Value, window: u64, done: Done) {
@@ -1745,7 +1745,6 @@ pub struct DesktopEngine<T: DesktopTransport> {
     transport: Arc<T>,
     tab_containers: host_info::CapabilityCache,
     extension_windows: host_info::CapabilityCache,
-    test_instance: host_info::CapabilityCache,
     owner: ThreadId,
     _stays_on_its_thread: PhantomData<MutexGuard<'static, ()>>,
 }
@@ -1852,7 +1851,6 @@ impl<T: DesktopTransport> DesktopEngine<T> {
             transport: Arc::new(transport),
             tab_containers: host_info::CapabilityCache::new(),
             extension_windows: host_info::CapabilityCache::new(),
-            test_instance: host_info::CapabilityCache::new(),
             owner: std::thread::current().id(),
             _stays_on_its_thread: PhantomData,
         })
