@@ -430,7 +430,11 @@ pub fn caption_row(platform: Platform, spot: Spot, frame: WindowFrame) -> bool {
 }
 
 pub fn wants_corner(platform: Platform, spot: Spot, frame: WindowFrame) -> bool {
-    platform != Platform::Mac && !placement(platform, spot, false, frame).corner.is_empty()
+    if platform == Platform::Mac {
+        spot.bare()
+    } else {
+        !placement(platform, spot, false, frame).corner.is_empty()
+    }
 }
 
 pub fn menu_shown(platform: Platform, spot: Spot, frame: WindowFrame) -> bool {
@@ -1970,18 +1974,14 @@ mod tests {
                     Placement::default()
                 );
                 let windows = placement(Platform::Windows, spot, false, WindowFrame::OWN);
+                assert_eq!(windows.corner, vec![Minimize, Maximize, Close], "{style:?} {spot:?}");
                 if spot.bare() {
-                    assert_eq!(windows.corner, vec![Minimize, Maximize, Close]);
                     assert!(windows.spot.is_empty());
                 } else {
-                    assert_eq!(windows.spot, menu_captions, "{style:?} {spot:?}");
-                    assert!(windows.corner.is_empty());
+                    assert_eq!(windows.spot, vec![Menu], "{style:?} {spot:?}");
                 }
                 assert!(!windows.header_menu && !windows.caption_row);
-                assert_eq!(
-                    wants_corner(Platform::Windows, spot, WindowFrame::OWN),
-                    spot.bare()
-                );
+                assert!(wants_corner(Platform::Windows, spot, WindowFrame::OWN));
                 assert_eq!(
                     wants_corner(Platform::Mac, spot, WindowFrame::OWN),
                     spot.bare()
@@ -2432,14 +2432,15 @@ mod tests {
                     }
                     let plate = page_corner_plate(&layout)
                         .unwrap_or_else(|| panic!("{case}: the buttons sit on a plate"));
-                    for (name, covered) in [
-                        ("docked", LayoutInput { dock: 1.0, ..input }),
+                    for (name, covered, windows_plate) in [
+                        ("docked", LayoutInput { dock: 1.0, ..input }, !trailing),
                         (
                             "toolbar",
                             LayoutInput {
                                 layout: EffectiveLayout::Sidebar,
                                 ..input
                             },
+                            false,
                         ),
                         (
                             "full screen",
@@ -2447,13 +2448,19 @@ mod tests {
                                 full_screen: true,
                                 ..input
                             },
+                            false,
                         ),
                     ] {
-                        assert_eq!(
-                            page_corner_plate(&chrome_layout(covered)),
-                            None,
-                            "{case} {name}: no plate to clear"
-                        );
+                        let plate = page_corner_plate(&chrome_layout(covered));
+                        if platform == Platform::Windows {
+                            assert_eq!(
+                                plate.is_some(),
+                                windows_plate,
+                                "{case} {name}: Windows captions keep the corner over the page"
+                            );
+                        } else {
+                            assert_eq!(plate, None, "{case} {name}: no plate to clear");
+                        }
                     }
                     let page = layout.page();
                     let gap = layout.frame.split_gap;
@@ -2726,7 +2733,7 @@ mod tests {
         );
         assert_eq!(
             strip_peek_controls(Platform::Windows, false, WindowFrame::OWN, false),
-            controls(Platform::Windows, false, WindowFrame::OWN)
+            vec![Control::Menu, Control::Minimize, Control::Maximize, Control::Close]
         );
         let _linux = Pinned::on(Platform::Linux);
         for (style, corner_holds, peek) in [

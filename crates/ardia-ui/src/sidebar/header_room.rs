@@ -48,6 +48,7 @@ pub fn corner_over_peek(layout: &ChromeLayout) -> Option<[f32; 2]> {
         layout.resting_peek()
     } else if layout.sidebar.is_some()
         && layout.peek.is_none()
+        && layout.sidebar_uncovered()
         && platform() == ardia_state::shortcuts::Platform::Windows
     {
         layout.sidebar?

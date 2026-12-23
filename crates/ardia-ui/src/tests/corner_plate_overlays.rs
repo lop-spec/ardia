@@ -295,12 +295,6 @@ fn the_find_bar_keeps_the_page_corner_where_no_corner_plate_is_drawn(cx: &mut Te
             "toolbar",
             true,
         ),
-        (
-            "Windows, sidebar docked",
-            Platform::Windows,
-            "sidebar",
-            false,
-        ),
         ("Linux, sidebar docked", Platform::Linux, "sidebar", false),
     ] {
         let _drawn = Drawn::on(platform, None);
@@ -312,6 +306,24 @@ fn the_find_bar_keeps_the_page_corner_where_no_corner_plate_is_drawn(cx: &mut Te
                 "{case}: nothing to clear"
             );
         }
+    }
+    let _drawn = Drawn::on(Platform::Windows, None);
+    let scene = Scene::open(cx, Panes::One, "sidebar", false);
+    let plate = scene.plate(cx);
+    assert!(
+        plate.is_some(),
+        "Windows, sidebar docked: the captions keep a corner plate over the page"
+    );
+    for (index, (bar, pane)) in scene.bars(cx).into_iter().enumerate() {
+        assert!(
+            cleared_of(
+                &format!("Windows, sidebar docked, pane {index}"),
+                bar,
+                pane,
+                plate
+            ),
+            "Windows, sidebar docked: the find bar clears the plate"
+        );
     }
 }
 
@@ -582,6 +594,14 @@ fn the_extension_popup_fallback_clears_the_plate_where_it_is_finally_drawn() {
             layout.reserve_side_panel_room(panel);
         }
         let case = format!("{desktop}, side panel {panel} pt");
+        if platform == Platform::Windows && panel > 0.0 {
+            assert_eq!(
+                page_corner_plate(&layout),
+                None,
+                "{case}: the captions stay over the side panel, not the page"
+            );
+            continue;
+        }
         let plate = page_corner_plate(&layout).unwrap_or_else(|| panic!("{case}: a plate"));
         let anchor = fallback_anchor(&layout, layout.page(), width, window);
         let (left, top) = popup_origin(anchor, width, window);
