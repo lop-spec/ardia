@@ -2288,7 +2288,7 @@ impl SettingsWindowView {
             .children(navigation::listed_panes().map(|(index, pane)| {
                 let row = ListRow::new(("settings-pane", index), &p)
                     .label(pane.label())
-                    .selected(*pane == self.pane)
+                    .selected(pane == self.pane)
                     .height(PANE_ROW_HEIGHT)
                     .on_press_in(self.emit.on(Msg::SettingsPane(index)))
                     .child(
