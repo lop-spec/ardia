@@ -13800,8 +13800,9 @@ mod tests {
                 };
                 let calls = std::rc::Rc::new(std::cell::Cell::new(0));
                 let seen = calls.clone();
+                let expected_draw_start = at(40);
                 let _subscription = window.on_first_frame_presented(move |timing, _, _| {
-                    assert_eq!(timing.draw_start, at(40));
+                    assert_eq!(timing.draw_start, expected_draw_start);
                     seen.set(seen.get() + 1);
                 });
                 let later = std::rc::Rc::new(std::cell::Cell::new(0));

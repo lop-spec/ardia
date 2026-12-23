@@ -39,7 +39,7 @@ Restore: revert the matching commit (`git revert <sha>`), rebuild; no data migra
 
 ### M6 — performance work (partial)
 
-- **First-frame observer** (the clearest 1000× candidate): `third_party/gpui/gpui/src/window.rs` adds `on_first_frame_presented` (fires once on the first successful submitted draw with timing, then unsubscribes); `crates/ardia-ui/src/launch_frames.rs` uses it instead of re-subscribing on every presented frame. Unit test in gpui covers no-timing, failed submit, first success and multi-observer. Measured counts: not measured in this pass (needs probe builds and a display link).
+- **First-frame observer** (the clearest 1000× candidate): `third_party/gpui/gpui/src/window.rs` adds `on_first_frame_presented` (fires once on the first successful submitted draw with timing, then unsubscribes); `crates/ardia-ui/src/launch_frames.rs` uses it instead of re-subscribing on every presented frame. Unit test `first_frame_presented_fires_once_after_a_timed_presentation` covers no-timing, failed submit, first success and the persistent multi-observer (`cargo test --locked -p gpui --lib -- first_frame_presented` → 1 passed). Measured callback counts for 3,600 draws: not measured in this pass (needs probe builds and a display link).
 - Frame-drop, GPU/WARP matrix, startup/switch/new-tab/idle/memory targets and the 1000× receipts: not measured in this pass; no numbers are claimed.
 
 ### M7 — final build, soak and validation
