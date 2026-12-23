@@ -8,7 +8,13 @@ use super::LittleArdiaWindowView;
 const COPIED_TIMEOUT: Duration = Duration::from_millis(1400);
 
 impl LittleArdiaWindowView {
-    pub(super) fn copy_tab_url(&mut self, tab: &TabId, markdown: bool, cx: &mut Context<Self>) {
+    pub(super) fn copy_tab_url(
+        &mut self,
+        tab: &TabId,
+        markdown: bool,
+        window: &gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(page) = self
             .state
             .active_tab(self.window_id.as_str())
@@ -16,22 +22,22 @@ impl LittleArdiaWindowView {
         {
             if markdown {
                 if let Some(text) = crate::popovers::menu_items::link_text(&[page], true) {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                    cx.write_to_clipboard_for_window(window, gpui::ClipboardItem::new_string(text));
                 }
             } else {
-                self.copy_url(cx);
+                self.copy_url(window, cx);
             }
         }
     }
 
-    pub(super) fn copy_url(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn copy_url(&mut self, window: &gpui::Window, cx: &mut Context<Self>) {
         let Some(tab) = self.state.active_tab(self.window_id.as_str()).cloned() else {
             return;
         };
         let Some(text) = crate::popovers::menu_items::link_text(&[tab.as_ref()], false) else {
             return;
         };
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        cx.write_to_clipboard_for_window(window, gpui::ClipboardItem::new_string(text));
         ardia_telemetry::counts::count("url_copies");
         ardia_telemetry::counts::count("little_ardia_url_copies");
         if ardia_state::omnibox::url::clean_url(&tab.url) != tab.url {
@@ -52,7 +58,7 @@ impl LittleArdiaWindowView {
         }
     }
 
-    pub(super) fn copy_link(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn copy_link(&mut self, window: &gpui::Window, cx: &mut Context<Self>) {
         let has_url = self
             .state
             .active_tab(self.window_id.as_str())
@@ -60,7 +66,7 @@ impl LittleArdiaWindowView {
         if !has_url {
             return;
         }
-        self.copy_url(cx);
+        self.copy_url(window, cx);
         self.copied = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COPIED_TIMEOUT).await;
             let _ = this.update(cx, |view, cx| {

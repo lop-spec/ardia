@@ -477,7 +477,9 @@ impl LittleArdiaWindowView {
         match outcome {
             Outcome::Stay => {}
             Outcome::Close => self.dismiss_open_panel(window, cx),
-            Outcome::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            Outcome::Copy(text) => {
+                cx.write_to_clipboard_for_window(window, ClipboardItem::new_string(text))
+            }
             Outcome::Remove(url) => {
                 if let Some(profile) = self
                     .state
@@ -774,7 +776,7 @@ impl LittleArdiaWindowView {
             }
             Msg::NativeMenuClosed => cx.notify(),
             Msg::Command(id) => self.run_command(&id, window, cx),
-            Msg::CopyTabUrl { tab, markdown } => self.copy_tab_url(&tab, markdown, cx),
+            Msg::CopyTabUrl { tab, markdown } => self.copy_tab_url(&tab, markdown, window, cx),
             Msg::Find(find) | Msg::FindIn(_, find) => self.find(find, window, cx),
             Msg::Site(msg) => self.site_msg(msg, window, cx),
             Msg::Navigate { tab, input } => {
@@ -868,7 +870,7 @@ impl LittleArdiaWindowView {
                     self.use_selection_for_find(tab, window, cx);
                 }
             }
-            "littleArdia:copyLink" => self.copy_link(cx),
+            "littleArdia:copyLink" => self.copy_link(window, cx),
             "littleArdia:profileMenu" => {}
             "std:undo:" | "std:redo:" | "searchWithLittleArdia" | "toggleKeepOnTop" => {
                 self.host.run_app_command(self.window_id.clone(), id)
@@ -881,7 +883,7 @@ impl LittleArdiaWindowView {
                         toast,
                     });
                 } else {
-                    self.copy_url(cx);
+                    self.copy_url(window, cx);
                 }
             }
             "reload" | "forceReload" => {
