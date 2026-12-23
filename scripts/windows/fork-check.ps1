@@ -299,6 +299,20 @@ $overall = [ordered]@{ tool = "fork-check"; base = $Base; candidate = $Candidate
 foreach ($name in $Case) {
   $caseDir = New-CaseDir $outRoot $name
   $checks = @()
+  Write-JsonFile (Join-Path $caseDir "manifest.json") ([ordered]@{
+    case = $name
+    startedAt = (Get-Date).ToUniversalTime().ToString("o")
+    base = $Base
+    candidate = $Candidate
+    hashes = [ordered]@{ base = $baseHashes; candidate = $candidateHashes }
+    session = $facts
+    repeat = $Repeat
+    pairs = $Pairs
+    frames = $Frames
+    hours = $Hours
+    adapter = $Adapter
+    modes = @($Modes)
+  })
   if ($name -eq "captions") {
     if (-not $Candidate) {
       $verdict = Write-CaseVerdict $caseDir $name "BLOCKED" "captions needs -Candidate (and optionally -Base)" $checks
