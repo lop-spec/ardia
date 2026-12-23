@@ -145,7 +145,7 @@ pub struct AppCoordinator {
     me: Weak<AppCoordinator>,
     pub(crate) store: Arc<BrowserStore>,
     backend: EngineBackend,
-    engine_test_instance: bool,
+    pub(crate) engine_test_instance: bool,
     pub(crate) config: CoordinatorConfig,
     pub(crate) background_executor: OnceLock<gpui::BackgroundExecutor>,
     pub(crate) auto_clean_up: OnceLock<crate::auto_clean_up::AutoCleanUp>,
