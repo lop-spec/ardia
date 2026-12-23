@@ -47,10 +47,7 @@ PY
   fi
   cp "$RUNNER_TEMP/kept.rs" "$file"
 }
-without the-fix crates/ardia-webkit/src/page/macos/gate.rs "        .hold(start_pending)
-" "        .hold(start_pending)
-        && false
-"
+without the-fix crates/ardia-webkit/src/page/macos/gate.rs "early_stop.borrow_mut().hold(start_pending)" "early_stop.borrow_mut().hold(start_pending) && false"
 without cancelling crates/ardia-webkit/src/page/first_load.rs "        self.load = Some(load);
         self.held = false;" "        self.load = Some(load);"
 exit "$bad"
