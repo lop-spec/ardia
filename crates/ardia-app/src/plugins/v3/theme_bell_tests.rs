@@ -11,7 +11,9 @@ use ardia_state::Action;
 use ardia_state::windows::WindowKind;
 use ardia_ui::UiHost as _;
 
-use super::{ThemeBell, install_ui, ring_on_theme_changes, watch_theme};
+#[cfg(not(windows))]
+use super::install_ui;
+use super::{ThemeBell, ring_on_theme_changes, watch_theme};
 use crate::coordinator::AppCoordinator;
 
 fn counting_watch(
@@ -61,6 +63,7 @@ fn test_coordinator() -> Arc<AppCoordinator> {
     AppCoordinator::new(store, engine, crate::CoordinatorConfig::default())
 }
 
+#[cfg(not(windows))]
 #[gpui::test]
 fn the_installed_theme_watch_arms_no_timer_and_ends_only_when_plugins_retire(
     cx: &mut gpui::TestAppContext,

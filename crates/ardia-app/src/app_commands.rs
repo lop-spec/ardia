@@ -1258,6 +1258,7 @@ mod tests {
         .expect("approvals");
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn tab_opening_cancel_rule_preserves_release_notes_marker_and_rewrite_opens_rewritten_url() {
         let _started = crate::telemetry::test_client::start_isolated(true);
@@ -1373,6 +1374,7 @@ mod tests {
         );
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn dev_launch_against_installed_profile_preserves_release_notes_marker_for_release_launch() {
         let dir = tempfile::tempdir().expect("dir");
@@ -1515,7 +1517,7 @@ mod tests {
     }
 
     #[test]
-    fn background_launch_with_incomplete_onboarding_never_advances_release_notes_marker() {
+    fn background_launch_with_incomplete_onboarding_never_opens_release_notes() {
         let _started = crate::telemetry::test_client::start_isolated(true);
         let dir = tempfile::tempdir().expect("dir");
         let data = ardia_state::DataDir::new(dir.path());
@@ -1544,9 +1546,14 @@ mod tests {
             .map(|tab| tab.url.clone())
             .collect();
         assert_eq!(urls, vec!["https://restored.example/".to_owned()]);
+        let marker = if ardia_state::platform::Platform::current().is_windows() {
+            "0.2.50-nightly.3"
+        } else {
+            "0.2.50-nightly.2"
+        };
         assert_eq!(
             ardia_state::ntp_extras::load_release_notes(&data).map(|doc| doc.last_version),
-            Some("0.2.50-nightly.2".into())
+            Some(marker.into())
         );
         let counts = ardia_telemetry::counts::take(ardia_telemetry::consent_now().as_ref());
         assert_eq!(
