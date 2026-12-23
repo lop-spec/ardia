@@ -1537,7 +1537,9 @@ impl BrowserWindowView {
                 }
             }
             Command::ToggleReader => {
-                if let Some(tab) = tab {
+                if !ardia_state::platform::Platform::current().is_windows()
+                    && let Some(tab) = tab
+                {
                     self.host.send(HostCommand::ToggleReader(tab));
                 }
             }

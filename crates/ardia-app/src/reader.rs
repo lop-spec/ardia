@@ -234,6 +234,9 @@ impl AppCoordinator {
         code: String,
         then: impl FnOnce(&AppCoordinator, Option<ReaderReport>) + 'static,
     ) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         let (Some(engine), Some(engine_tab)) = (self.engine(), self.engine_tab(tab)) else {
             return;
         };
@@ -304,6 +307,9 @@ impl AppCoordinator {
     }
 
     pub fn toggle_reader_in(&self, tab: &TabId) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         let state = self.store.snapshot();
         let Some(listed) = state.tab(tab.as_str()).filter(|t| readable(&t.url)) else {
             return;
@@ -343,6 +349,9 @@ impl AppCoordinator {
     }
 
     fn check_reader(&self, tab: &TabId) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         let state = self.store.snapshot();
         let Some(url) = state
             .tab(tab.as_str())
@@ -387,6 +396,9 @@ impl AppCoordinator {
     }
 
     fn recheck_reader_later(&self, tab: &TabId, url: &str) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         if !self.bridge.lock().readers.rechecks.insert(tab.clone()) {
             return;
         }
@@ -404,6 +416,9 @@ impl AppCoordinator {
     }
 
     fn schedule_reader_check(&self, tab: &TabId) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         if !self.bridge.lock().readers.pending.insert(tab.clone()) {
             return;
         }
@@ -432,6 +447,9 @@ impl AppCoordinator {
     }
 
     pub(crate) fn note_reader_event(&self, event: &EngineEvent) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         let EngineEvent::LoadingChanged { tab, loading } = event else {
             return;
         };
@@ -474,6 +492,9 @@ impl AppCoordinator {
     }
 
     pub(crate) fn tend_readers(&self) {
+        if ardia_state::platform::Platform::current().is_windows() {
+            return;
+        }
         let state = self.store.snapshot();
         let tracked: Vec<(TabId, Option<String>)> = {
             let bridge = self.bridge.lock();
@@ -655,7 +676,11 @@ mod tests {
         assert!(!app.bridge.lock().readers.syncing);
         app.dispatch_action(Action::ActivateTab { tab }).unwrap();
         app.tend_readers();
-        assert!(app.bridge.lock().readers.syncing);
+        if ardia_state::platform::Platform::current().is_windows() {
+            assert!(!app.bridge.lock().readers.syncing);
+        } else {
+            assert!(app.bridge.lock().readers.syncing);
+        }
     }
 
     #[test]

@@ -9,6 +9,9 @@ use crate::primitives::icons::Icon;
 use crate::window::chrome::Chrome;
 
 pub fn reader_entries(c: &Chrome, tab: &Tab) -> Vec<MenuEntry> {
+    if ardia_state::platform::Platform::current().is_windows() {
+        return Vec::new();
+    }
     let status = c.host.reader_status(&tab.id);
     if !status.row_shown() || !reader::has_origin(&tab.url) {
         return Vec::new();

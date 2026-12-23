@@ -292,10 +292,11 @@ pub fn pane_toolbar_menu(c: &crate::window::chrome::Chrome, menu: &PaneMenu) -> 
     } else {
         Command::CopyUrl
     };
+    let reader_allowed = !ardia_state::platform::Platform::current().is_windows();
     for (hidden, command) in [
         (buttons.page, primary),
         (buttons.split, Command::OpenSplitPane),
-        (buttons.reader, Command::ToggleReader),
+        (buttons.reader && reader_allowed, Command::ToggleReader),
     ] {
         if hidden {
             let key = command.id();

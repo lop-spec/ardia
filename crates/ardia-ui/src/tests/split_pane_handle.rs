@@ -1019,11 +1019,15 @@ fn hovering_a_single_field_action_keeps_its_target(cx: &mut TestAppContext) {
             active: true,
         },
     );
-    click(cx, "Hide Reader", HostCall::ToggleReader(tab.clone()));
-    b.host.set_site_panel(tab.clone(), translation(false));
-    resize(&b, cx, 1111., 500.);
-    click(cx, "Hide Reader", HostCall::ToggleReader(tab.clone()));
-    resize(&b, cx, 967., 500.);
+    if ardia_state::platform::Platform::current().is_windows() {
+        assert!(pane_button(&b, cx, &tab, "Hide Reader").is_none());
+    } else {
+        click(cx, "Hide Reader", HostCall::ToggleReader(tab.clone()));
+        b.host.set_site_panel(tab.clone(), translation(false));
+        resize(&b, cx, 1111., 500.);
+        click(cx, "Hide Reader", HostCall::ToggleReader(tab.clone()));
+        resize(&b, cx, 967., 500.);
+    }
     b.host.set_reader(tab.clone(), Default::default());
     b.host
         .set_installed_app(tab.clone(), Some("Example".into()));

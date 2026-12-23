@@ -144,7 +144,9 @@ impl AppCoordinator {
                 ran
             }
             Command::ToggleReader => {
-                self.toggle_reader_in(&need_tab()?);
+                if !ardia_state::platform::Platform::current().is_windows() {
+                    self.toggle_reader_in(&need_tab()?);
+                }
                 ran
             }
             Command::CaptureVisiblePage => {

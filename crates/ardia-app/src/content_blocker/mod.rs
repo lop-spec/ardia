@@ -1465,7 +1465,9 @@ impl AppCoordinator {
         if point.is_some() {
             ardia_telemetry::counts::count("element_picker_context_menu_starts");
         }
-        if self.reader_status(tab).active {
+        if !ardia_state::platform::Platform::current().is_windows()
+            && self.reader_status(tab).active
+        {
             self.send(HostCommand::ToggleReader(tab.clone()));
         }
         let Some(document) = self.picker_document(tab) else {

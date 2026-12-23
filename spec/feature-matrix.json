@@ -209,7 +209,7 @@
       "title": "Reader Mode",
       "core": "platform-native",
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "implemented",
       "android": "implemented"
@@ -1097,7 +1097,7 @@
     },
     "readerFont": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "implemented",
       "android": "implemented",
@@ -1105,7 +1105,7 @@
     },
     "readerTextSize": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "implemented",
       "android": "implemented",
@@ -2561,7 +2561,7 @@
     },
     "toggleReader": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "implemented",
       "android": "implemented"

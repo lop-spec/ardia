@@ -24,6 +24,9 @@ impl Availability {
             }
             Cast => Self::MacOnly("Casting works only on macOS for now"),
             Share => Self::NotOnLinux("Linux has no share dialog that every desktop supports"),
+            ToggleReader => {
+                Self::WindowsForkRemoved("Reader mode is removed from the Windows fork")
+            }
             VideoTour if VIDEO_TOUR_URL.is_none() => Self::Nowhere("There's no video tour yet"),
             _ => Self::Everywhere,
         }
@@ -97,6 +100,7 @@ mod tests {
                 .copied()
                 .filter(|command| !platform.is_mac() && mac_only.contains(command))
                 .chain((platform == Platform::Linux).then_some(Share))
+                .chain((platform == Platform::Windows).then_some(ToggleReader))
                 .chain(VIDEO_TOUR_URL.is_none().then_some(VideoTour))
                 .collect();
             expected.sort_by_key(|command| *command as usize);

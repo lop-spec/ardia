@@ -144,7 +144,9 @@ pub fn ink_for(c: &Chrome, tab: Option<&Tab>) -> ToolbarInk {
     let site = tab
         .filter(|tab| c.state.settings.extend_website_color && !tab.url.is_empty())
         .and_then(|tab| {
-            if c.host.reader_status(&tab.id).active {
+            if !ardia_state::platform::Platform::current().is_windows()
+                && c.host.reader_status(&tab.id).active
+            {
                 Some(crate::pages::reader::reader_ground(c.look.dark))
             } else {
                 ardia_state::adaptive_dark::page_tint(c.state, tab, c.look.app_dark(c.state))
@@ -720,7 +722,11 @@ fn address(
     } else {
         crate::window::hover_hold::address_field_hovered(c)
     };
-    let reader = c.host.reader_status(&tab.id);
+    let reader = if ardia_state::platform::Platform::current().is_windows() {
+        crate::pages::reader::ReaderStatus::default()
+    } else {
+        c.host.reader_status(&tab.id)
+    };
     let translate = c.host.translate_view(&tab.id);
     let installed_app = c.host.installed_app(&tab.id);
     let inputs = FieldInputs {
@@ -728,7 +734,8 @@ fn address(
         hovered,
         in_split,
         reader_active: reader.active,
-        reader_available: reader.available || feed.reader_available.contains(&tab.id),
+        reader_available: !ardia_state::platform::Platform::current().is_windows()
+            && (reader.available || feed.reader_available.contains(&tab.id)),
         translate_offered: translate.available && translate.source.is_some(),
         translated: translate.available && translate.translated,
         zoomed: (tab.zoom - c.state.settings.page_zoom()).abs() > 0.001,

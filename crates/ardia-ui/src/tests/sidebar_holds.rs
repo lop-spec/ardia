@@ -337,13 +337,18 @@ fn narrow_toolbar_keeps_blocked_popups_reachable_beside_a_pin(cx: &mut TestAppCo
             browser.click(cx, "url-popups");
         } else {
             browser.click(cx, "toolbar-navigation");
+            let windows = ardia_state::platform::Platform::current().is_windows();
             for item in [
                 "menu-siteControls",
                 "menu-zoom",
                 "menu-toggleReader",
                 "menu-openSplitPane",
             ] {
-                assert!(browser.bounds(cx, item).is_some(), "{item}");
+                if item == "menu-toggleReader" && windows {
+                    assert!(browser.bounds(cx, item).is_none(), "{item}");
+                } else {
+                    assert!(browser.bounds(cx, item).is_some(), "{item}");
+                }
             }
             browser.click(cx, "menu-popups");
         }

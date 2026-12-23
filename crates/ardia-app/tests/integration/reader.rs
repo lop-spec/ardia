@@ -73,6 +73,20 @@ fn reader_opens_inside_the_page_and_closes_again() {
     let page = reader_page(&h, true);
     let window = h.window();
     let tab = h.open(&window, "https://reads.example/story");
+    if ardia_state::platform::Platform::current().is_windows() {
+        h.pump();
+        assert_eq!(h.app.reader_status(&tab), Default::default());
+        assert!(h.app.run_command("toggleReader", None).is_err());
+        h.app.send(HostCommand::ToggleReader(tab.clone()));
+        h.pump();
+        assert_eq!(h.app.reader_status(&tab), Default::default());
+        assert!(
+            devtools(&h, "Runtime.evaluate").is_empty(),
+            "the Windows fork never probes pages or injects the reader"
+        );
+        assert_eq!(h.url(&tab), "https://reads.example/story");
+        return;
+    }
     assert!(
         poll_until(|| {
             h.pump();
@@ -132,13 +146,18 @@ fn reader_opens_inside_the_page_and_closes_again() {
 #[test]
 fn a_page_without_an_article_says_so() {
     let h = Harness::new("reader");
-    reader_page(&h, false);
+    let page = reader_page(&h, false);
     let window = h.window();
     let tab = h.open(&window, "https://short.example/");
     h.app.send(HostCommand::ToggleReader(tab.clone()));
     h.pump();
     let status = h.app.reader_status(&tab);
     assert!(!status.active && !status.available);
+    if ardia_state::platform::Platform::current().is_windows() {
+        assert!(page.lock().calls.is_empty());
+        assert!(devtools(&h, "Runtime.evaluate").is_empty());
+        return;
+    }
     let toasts: Vec<(String, Option<String>)> = h
         .state()
         .window(window.as_str())
@@ -165,6 +184,19 @@ fn leaving_the_page_hides_the_reader() {
     let tab = h.open(&window, "https://reads.example/a");
     h.app.send(HostCommand::ToggleReader(tab.clone()));
     h.pump();
+    if ardia_state::platform::Platform::current().is_windows() {
+        assert!(!h.app.reader_status(&tab).active);
+        h.app
+            .dispatch_action(Action::Navigate {
+                tab: tab.clone(),
+                input: "https://elsewhere.example/".into(),
+            })
+            .unwrap();
+        h.pump();
+        assert!(!h.app.reader_status(&tab).active);
+        assert!(page.lock().calls.is_empty());
+        return;
+    }
     assert!(h.app.reader_status(&tab).active);
     h.app
         .dispatch_action(Action::Navigate {

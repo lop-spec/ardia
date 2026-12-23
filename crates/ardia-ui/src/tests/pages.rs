@@ -59,7 +59,11 @@ fn reader_toggles_in_the_page_through_the_host(cx: &mut TestAppContext) {
         "https://reads.example/story",
         "Reader stays on the page, as in the old app"
     );
-    assert!(browser.host.calls().contains(&HostCall::ToggleReader(tab)));
+    if ardia_state::platform::Platform::current().is_windows() {
+        assert!(!browser.host.calls().contains(&HostCall::ToggleReader(tab)));
+    } else {
+        assert!(browser.host.calls().contains(&HostCall::ToggleReader(tab)));
+    }
 }
 
 #[gpui::test]
