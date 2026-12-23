@@ -423,6 +423,14 @@ fn the_version_is_the_release_stamp_or_the_crate_version() {
 }
 
 #[test]
+fn test_build_copy_needs_the_marker_file_beside_the_exe() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(!test_build_marker_in(dir.path()));
+    std::fs::write(dir.path().join("Ardia.test-build"), "").unwrap();
+    assert!(test_build_marker_in(dir.path()));
+}
+
+#[test]
 fn test_hooks_never_reach_an_installed_release_copy() {
     assert!(
         !test_hooks_allowed_for(false, true, None),

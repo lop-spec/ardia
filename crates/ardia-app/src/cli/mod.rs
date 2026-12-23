@@ -118,6 +118,17 @@ pub fn test_hooks_allowed(scratch: bool) -> bool {
     test_hooks_allowed_for(scratch, cfg!(debug_assertions), main_bundle_id().as_deref())
 }
 
+pub fn test_build_marker_in(dir: &Path) -> bool {
+    dir.join("Ardia.test-build").is_file()
+}
+
+pub fn test_build_copy() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(test_build_marker_in))
+        .unwrap_or(false)
+}
+
 pub fn is_dev_build_for(
     debug: bool,
     macos: bool,
