@@ -770,21 +770,21 @@
     },
     "loadProfilesWhenOpened": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-session-and-resource-policy",
       "android": "desktop-only:desktop-session-and-resource-policy"
     },
     "memorySaver": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-session-and-resource-policy",
       "android": "desktop-only:desktop-session-and-resource-policy"
     },
     "memorySaverMode": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-session-and-resource-policy",
       "android": "desktop-only:desktop-session-and-resource-policy"
@@ -1298,7 +1298,7 @@
     },
     "sleepUnusedTabsAfter": {
       "macos": "implemented",
-      "windows": "implemented",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "implemented",
       "iphone": "desktop-only:desktop-session-and-resource-policy",
       "android": "desktop-only:desktop-session-and-resource-policy"
@@ -1442,7 +1442,7 @@
     },
     "unloadProfilesAfter": {
       "macos": "implemented",
-      "windows": "tracked:#13142",
+      "windows": "not-applicable:removed-in-windows-fork",
       "linux": "tracked:#13142",
       "iphone": "desktop-only:desktop-session-and-resource-policy",
       "android": "desktop-only:desktop-session-and-resource-policy",

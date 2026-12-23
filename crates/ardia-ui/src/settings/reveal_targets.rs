@@ -58,6 +58,9 @@ pub fn enabler(when: When, settings: &Settings, system: &System) -> Option<&'sta
         | When::NewTabPage => "appearance.minimalismMode",
         When::NeverCleansUp => "tabs.cleanUp",
         When::SharedDownloads | When::SeparateDownloads => "general.separateDownloadFolders",
+        When::KeptSites if ardia_state::platform::Platform::current().is_windows() => {
+            "advanced.busyTabWarnings"
+        }
         When::KeptSites | When::MemorySaver => "advanced.memorySaver",
         When::Calendar => "automations.calendarAccess",
         When::TabHoverMenu => "tabs.showTabHoverMenu",
@@ -104,5 +107,11 @@ mod tests {
             target("general.syncFolder", &settings, &system).map(|row| row.id),
             Some("general.sync")
         );
+        if ardia_state::platform::Platform::current().is_windows() {
+            assert_eq!(
+                enabler(When::KeptSites, &settings, &system),
+                Some("advanced.busyTabWarnings")
+            );
+        }
     }
 }

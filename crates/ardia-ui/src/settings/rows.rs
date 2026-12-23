@@ -297,10 +297,10 @@ impl Row {
             | When::SharedDownloads
             | When::SeparateDownloads
             | When::KeptSites
-            | When::MemorySaver
             | When::TabHoverMenu
             | When::SyncOn
             | When::ExtensionSearch => true,
+            When::MemorySaver => !ardia_state::platform::Platform::current().is_windows(),
         }
     }
 
@@ -1190,7 +1190,8 @@ pub const ROWS: &[Row] = &[
         .keys("chrome://settings font font size fonts accessibility languages chrome settings"),
     row("advanced.memorySaver", Advanced, "Performance", "Memory Saver", Control::Custom(C::MemorySaver))
         .explains("How hard Ardia works to free memory.")
-        .keys("sleep sleeping tabs tab sleeping discard hibernate memory ram inactive tabs unload suspend performance moderate balanced maximum memory savings profiles launch extensions lazy defer load profiles when opened idle inactive timeout unload inactive profiles"),
+        .keys("sleep sleeping tabs tab sleeping discard hibernate memory ram inactive tabs unload suspend performance moderate balanced maximum memory savings profiles launch extensions lazy defer load profiles when opened idle inactive timeout unload inactive profiles")
+        .when(When::RemovedInWindowsFork, ""),
     row("advanced.sleepUnusedTabsAfter", Advanced, "Performance", "Sleep tabs unused for", Popup("sleepUnusedTabsAfter", SLEEP_UNUSED))
         .explains("Includes pinned tabs. A sleeping tab sends no notifications until you open it.")
         .keys("sleep unload unused tabs inactive tabs pinned tabs idle tabs discard free memory ram timeout after hours suspend hibernate memory saver")
@@ -1650,11 +1651,18 @@ mod tests {
         );
 
         let sleep = row("advanced.sleepUnusedTabsAfter");
-        assert!(sleep.shown(&settings));
-        assert!(!sleep.shown(&Settings {
-            memory_saver: false,
-            ..Settings::default()
-        }));
+        let windows = ardia_state::platform::Platform::current().is_windows();
+        if windows {
+            assert!(!sleep.shown(&settings));
+            assert!(!row("advanced.memorySaver").shown(&settings));
+            assert!(row("advanced.keepActiveSites").available_in(&System::default()));
+        } else {
+            assert!(sleep.shown(&settings));
+            assert!(!sleep.shown(&Settings {
+                memory_saver: false,
+                ..Settings::default()
+            }));
+        }
         assert_eq!(sleep.needs, "Turn on Memory Saver to use this");
 
         let g = row("shortcuts.mouseGestures");
@@ -1679,7 +1687,6 @@ mod tests {
             ("pinned url closed", "tabs.pinnedTabsReopenAtPinnedUrl"),
             ("reopen pinned", "tabs.pinnedTabsReopenAtPinnedUrl"),
             ("pinned", "tabs.pinnedTabsReopenAtPinnedUrl"),
-            ("unused tabs", "advanced.sleepUnusedTabsAfter"),
             ("mouse gestures", "shortcuts.mouseGestures"),
             ("mouse gesture", "shortcuts.mouseGestures"),
             ("right drag", "shortcuts.mouseGestures"),
@@ -1688,6 +1695,12 @@ mod tests {
             ("borderless", "appearance.pageFrame"),
         ] {
             assert!(has_hit(query, &settings, id), "{query}");
+        }
+        if windows {
+            assert!(!has_hit("unused tabs", &settings, "advanced.sleepUnusedTabsAfter"));
+            assert!(!has_hit("memory saver", &settings, "advanced.memorySaver"));
+        } else {
+            assert!(has_hit("unused tabs", &settings, "advanced.sleepUnusedTabsAfter"));
         }
         assert_eq!(
             top_hit("mouse gestures", &settings),
