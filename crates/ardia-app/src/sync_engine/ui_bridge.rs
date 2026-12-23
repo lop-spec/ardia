@@ -748,6 +748,11 @@ mod deferred_choice_tests {
             },
         );
         warm(&app);
+        if disabled() {
+            assert!(app.bridge.lock().sync_init.cold_start.is_none());
+            assert!(engine(&app).is_none());
+            return;
+        }
         let cold = app.bridge.lock().sync_init.cold_start.clone().unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         assert!(cold.wait_by(deadline));

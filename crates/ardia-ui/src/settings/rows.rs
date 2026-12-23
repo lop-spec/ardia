@@ -2265,11 +2265,22 @@ mod tests {
             sync_on: true,
             ..System::default()
         };
+        let windows = ardia_state::platform::Platform::current().is_windows();
         for (query, id) in [
             ("sync folder", "general.syncFolder"),
             ("what syncs", "general.whatSyncs"),
             ("devices", "general.syncDevices"),
         ] {
+            if windows {
+                assert!(
+                    search_in(query, &settings, &on)
+                        .iter()
+                        .all(|r| !r.id.starts_with("general.sync")
+                            && r.id != "profiles.syncThisProfile"),
+                    "{query}"
+                );
+                continue;
+            }
             assert_eq!(
                 search_in(query, &settings, &on).first().map(|r| r.id),
                 Some(id),

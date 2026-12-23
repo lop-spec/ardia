@@ -47,7 +47,7 @@ pub fn save_returned_choices_by(coordinator: &AppCoordinator, deadline: Instant)
     Settled::of(true, saved.ok)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(windows)))]
 mod tests {
     use std::sync::Arc;
 

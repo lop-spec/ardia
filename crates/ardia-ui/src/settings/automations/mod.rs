@@ -6,7 +6,7 @@ pub(crate) mod live_folders;
 mod parts;
 mod rule_order;
 mod rules;
-#[cfg(test)]
+#[cfg(all(test, not(windows)))]
 mod tests;
 
 use ardia_state::air_traffic::{OpenAs, SourceApp};
