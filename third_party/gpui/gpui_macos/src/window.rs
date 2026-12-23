@@ -4805,6 +4805,7 @@ pub(crate) fn wait_for_group_drawables(
     window: &dyn PlatformWindow,
     scene: &gpui::Scene,
 ) -> Result<()> {
+    if std::env::var_os("NOWAIT14375").is_some() { return Ok(()); }
     let groups = scene.composited_groups();
     let state = test_window_state(window)?;
     let state = state.lock();
@@ -6155,6 +6156,8 @@ fn present_commit_frame(window_state: &Rc<Mutex<MacWindowState>>) {
         let frames = frames.clone();
         let interval = gesture_present::refresh_interval(&lock);
         if frames.enter_material_motion_mode(&mut lock.renderer, interval) {
+            probe_turns();
+            eprintln!("T {:.4} ENTER", crate::display_link::host_time_now().0);
             let requested = lock.commit_request.hand_off_to_next_frame();
             frames.mark_gesture_wanted();
             let retry = requested || lock.unpresented_frames > 0;
@@ -6164,6 +6167,7 @@ fn present_commit_frame(window_state: &Rc<Mutex<MacWindowState>>) {
             } else {
                 gesture_present::schedule_tick(window_state, &frames);
             }
+            if std::env::var_os("STALL14375").is_some() { std::thread::sleep(std::time::Duration::from_millis(120)); }
             return;
         }
     }
@@ -6413,6 +6417,46 @@ fn schedule_before_ca_commit(
             CFRunLoopWakeUp(run_loop);
             true
         }
+    }
+}
+
+extern "C" fn probe_before_commit(_: CFRunLoopObserverRef, _: CFRunLoopActivity, _: *mut c_void) {
+    eprintln!("T {:.4} CA commit begins", crate::display_link::host_time_now().0);
+}
+
+extern "C" fn probe_after_commit(_: CFRunLoopObserverRef, _: CFRunLoopActivity, _: *mut c_void) {
+    eprintln!("T {:.4} CA commit done, loop sleeps", crate::display_link::host_time_now().0);
+}
+
+extern "C" fn probe_stall(_: CFRunLoopObserverRef, _: CFRunLoopActivity, _: *mut c_void) {
+    std::thread::sleep(std::time::Duration::from_millis(120));
+}
+
+fn probe_observer(order: CFIndex, repeats: bool, callback: CFRunLoopObserverCallBack) {
+    unsafe {
+        let observer = CFRunLoopObserverCreate(
+            kCFAllocatorDefault,
+            kCFRunLoopBeforeWaiting,
+            u8::from(repeats),
+            order,
+            callback,
+            std::ptr::null_mut(),
+        );
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
+        CFRelease(observer.cast());
+    }
+}
+
+pub(crate) fn probe_turns() {
+    if std::env::var_os("TRACE14375").is_some() {
+        probe_observer(1_999_999, true, probe_before_commit);
+        probe_observer(2_000_001, true, probe_after_commit);
+    }
+}
+
+pub(crate) fn probe_commit_stall() {
+    if std::env::var_os("COMMITSTALL14375").is_some() {
+        probe_observer(2_000_002, false, probe_stall);
     }
 }
 

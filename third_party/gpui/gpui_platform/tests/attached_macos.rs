@@ -5918,7 +5918,7 @@ mod macos {
         }
         assert_eq!(onset.get(), Some((true, true, true, true)));
         assert!(
-            run_main_queue_until(|| window.debug_state()["frame_source"]["gesture_entries"] == 1),
+            run_main_queue_until(|| if std::env::var_os("OLDPOLL14375").is_some() { in_gesture_mode(&*window) } else { window.debug_state()["frame_source"]["gesture_entries"] == 1 }),
             "the material's onset hands the window to gesture mode: {}",
             window.debug_state()
         );
@@ -7436,6 +7436,7 @@ mod macos {
             if std::time::Instant::now() >= give_up {
                 return false;
             }
+            eprintln!("P poll");
             run_main_queue(0.02);
         }
         true

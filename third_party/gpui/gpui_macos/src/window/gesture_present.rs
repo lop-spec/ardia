@@ -266,7 +266,9 @@ fn tick(window_state: &Rc<Mutex<MacWindowState>>) {
         metal_frames
     };
     metal_frames.gesture_tick_fired();
+    eprintln!("T {:.4} tick", crate::display_link::host_time_now().0);
     if metal_frames.gesture_tick() == GestureTransition::Exit {
+        eprintln!("T {:.4} EXIT", crate::display_link::host_time_now().0);
         let mut lock = window_state.lock();
         metal_frames.exit_gesture_mode(&mut lock.renderer);
         let has_work = lock.frame_demand.pending()
@@ -285,6 +287,8 @@ fn tick(window_state: &Rc<Mutex<MacWindowState>>) {
         return;
     }
     present_if_due(window_state, &metal_frames);
+    eprintln!("T {:.4} tick done", crate::display_link::host_time_now().0);
+    super::probe_commit_stall();
 }
 
 #[cfg(test)]
