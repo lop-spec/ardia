@@ -1641,7 +1641,7 @@ impl SettingsWindowView {
     }
 
     pub(crate) fn handle(&mut self, msg: Msg, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(msg) = msg.deliver(&*self.host, None, cx) else {
+        let Some(msg) = msg.deliver_in(&*self.host, None, Some(window), cx) else {
             self.sync(Topics::ALL, window, cx);
             return;
         };

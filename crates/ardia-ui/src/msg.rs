@@ -276,6 +276,16 @@ impl Msg {
         window: Option<&WindowId>,
         cx: &mut App,
     ) -> Option<Msg> {
+        self.deliver_in(host, window, None, cx)
+    }
+
+    pub fn deliver_in(
+        self,
+        host: &dyn UiHost,
+        window: Option<&WindowId>,
+        gpui_window: Option<&Window>,
+        cx: &mut App,
+    ) -> Option<Msg> {
         match self {
             Msg::Count(field) => ardia_telemetry::counts::count(field),
             Msg::CountBy(field, by) => ardia_telemetry::counts::add(field, by),
@@ -471,7 +481,13 @@ impl Msg {
             Msg::Live(command) => host.live_command(command),
             Msg::Calendar(command) => host.calendar_command(command),
             Msg::Report(command) => host.report_command(command),
-            Msg::Copy(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)),
+            Msg::Copy(text) => {
+                let item = gpui::ClipboardItem::new_string(text);
+                match gpui_window {
+                    Some(gpui_window) => cx.write_to_clipboard_for_window(gpui_window, item),
+                    None => cx.write_to_clipboard(item),
+                }
+            }
             Msg::ClearSiteData(tab) => host.send(HostCommand::ClearSiteData(tab)),
             Msg::Noop => {}
             Msg::TileLetters(tab) => match window {

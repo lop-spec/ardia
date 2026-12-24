@@ -1559,7 +1559,7 @@ impl BrowserWindowView {
             self.commit_rename_before_profile_switch(action, window, cx);
             note_nested_grouping(&self.state, action);
         }
-        let Some(msg) = msg.deliver(&*self.host, Some(&self.window_id), cx) else {
+        let Some(msg) = msg.deliver_in(&*self.host, Some(&self.window_id), Some(window), cx) else {
             self.on_store(Topics::ALL, window, cx);
             return;
         };

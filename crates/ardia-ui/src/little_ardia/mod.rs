@@ -722,7 +722,7 @@ impl LittleArdiaWindowView {
     }
 
     pub(crate) fn handle(&mut self, msg: Msg, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(msg) = msg.deliver(&*self.host, Some(&self.window_id), cx) else {
+        let Some(msg) = msg.deliver_in(&*self.host, Some(&self.window_id), Some(window), cx) else {
             self.menu = None;
             self.sync(Topics::ALL, window, cx);
             return;
