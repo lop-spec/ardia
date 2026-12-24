@@ -1085,6 +1085,7 @@ mod tests {
                     size: (200.0, 300.0),
                     content_scale: None,
                     sized: true,
+                    view_hwnd: None,
                 },
             );
             bridge.mirror_escape_facts(&window);

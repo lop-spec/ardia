@@ -208,6 +208,7 @@ pub struct PopupEntry {
     pub size: (f32, f32),
     pub content_scale: Option<f32>,
     pub sized: bool,
+    pub view_hwnd: Option<isize>,
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -1002,6 +1003,14 @@ impl AppCoordinator {
                 return;
             }
         };
+        let kept_view = if self.hands_out_page_views() {
+            engine.native_view_handle(opened).ok()
+        } else {
+            None
+        };
+        let view_hwnd = kept_view
+            .as_ref()
+            .map(|view| view.handle().as_ptr() as isize);
         let name = self
             .extension_profile(window)
             .and_then(|(profile, _)| {
@@ -1046,13 +1055,12 @@ impl AppCoordinator {
                     size: POPUP_SIZE,
                     content_scale: None,
                     sized: false,
+                    view_hwnd,
                 },
             );
             bridge.mirror_escape_facts(window);
         }
-        if self.hands_out_page_views()
-            && let Ok(view) = engine.native_view_handle(opened)
-        {
+        if let Some(view) = kept_view {
             self.keep_page_view(opened, view);
         }
         self.signal.emit(HostTopics::EXTENSIONS);
@@ -1074,6 +1082,14 @@ impl AppCoordinator {
             content_scale: entry.content_scale,
             sized: entry.sized,
         })
+    }
+
+    pub(crate) fn extension_popup_window(&self, window: &WindowId) -> Option<isize> {
+        self.bridge
+            .lock()
+            .popups
+            .get(window)
+            .and_then(|entry| entry.view_hwnd)
     }
 
     pub(crate) fn close_popup(&self, window: &WindowId) {

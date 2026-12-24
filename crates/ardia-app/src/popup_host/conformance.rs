@@ -186,6 +186,7 @@ fn stale_escapes_leave_replacement_popovers_and_extension_tabs_open() {
                 size: (200.0, 300.0),
                 content_scale: None,
                 sized: true,
+                view_hwnd: None,
             },
         );
         bridge.mirror_escape_facts(&window);

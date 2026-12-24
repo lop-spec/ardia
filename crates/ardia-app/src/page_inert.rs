@@ -226,15 +226,38 @@ fn page_owner(target: HWND) -> Option<isize> {
     (owner != 0).then_some(owner)
 }
 
+fn on_extension_popup(
+    coordinator: &crate::coordinator::AppCoordinator,
+    window: &WindowId,
+    target: HWND,
+) -> bool {
+    let root = unsafe { GetAncestor(target, GA_ROOT) } as isize;
+    coordinator.extension_popup_window(window) == Some(root)
+}
+
 pub fn swallows(target: HWND, message: u32, mouse_data: u32) -> Option<(Press, isize)> {
     let (press, button) = press_of(message, mouse_data)?;
     let owner = page_owner(target);
     INERT.with_borrow_mut(|state| {
         let matched = match press {
             Press::Down => {
-                let held =
-                    owner.and_then(|owner| state.owner(owner).map(|(window, _)| (owner, window)));
-                state.swallowed.begin(button, held)
+                let held = owner.and_then(|owner| {
+                    state
+                        .owner(owner)
+                        .map(|(window, coordinator)| (owner, window, coordinator))
+                });
+                let popup = held.as_ref().is_some_and(|(_, window, coordinator)| {
+                    coordinator
+                        .upgrade()
+                        .is_some_and(|coordinator| on_extension_popup(&coordinator, window, target))
+                });
+                if popup {
+                    None
+                } else {
+                    state
+                        .swallowed
+                        .begin(button, held.map(|(owner, window, _)| (owner, window)))
+                }
             }
             Press::Up => state.swallowed.end(button, owner),
         };
@@ -273,11 +296,22 @@ pub fn swallows_pointer(
     INERT.with_borrow_mut(|state| {
         let kept = match message {
             WM_POINTERDOWN => {
-                let held =
-                    owner.and_then(|owner| state.owner(owner).map(|(window, _)| (owner, window)));
+                let held = owner.and_then(|owner| {
+                    state
+                        .owner(owner)
+                        .map(|(window, coordinator)| (owner, window, coordinator))
+                });
+                let popup = held.as_ref().is_some_and(|(_, window, coordinator)| {
+                    coordinator
+                        .upgrade()
+                        .is_some_and(|coordinator| on_extension_popup(&coordinator, window, target))
+                });
+                if popup {
+                    return None;
+                }
                 state
                     .touches
-                    .begin(pointer, held)
+                    .begin(pointer, held.map(|(owner, window, _)| (owner, window)))
                     .map(|owner| (Some(Press::Down), owner))
             }
             WM_POINTERUPDATE => {

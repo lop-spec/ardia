@@ -234,6 +234,11 @@ impl NativeViews {
         let original_ex_style = unsafe { get_window_long(view, GWL_EXSTYLE) };
         unsafe {
             ShowWindow(view, SW_HIDE).ok().ok();
+            set_window_long(
+                view,
+                GWL_EXSTYLE,
+                original_ex_style | WS_EX_NOACTIVATE.0 as isize,
+            );
             set_window_long(view, GWLP_HWNDPARENT, parent.0 as isize);
         }
         self.views.borrow_mut().push(AttachedView {
