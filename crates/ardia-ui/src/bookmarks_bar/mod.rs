@@ -536,7 +536,12 @@ fn open_beside_pinned_tab(host: &Arc<dyn UiHost>, window: &WindowId, url: &str) 
     }
 }
 
-pub fn copy_links(links: &[(String, String)], markdown: bool, cx: &mut App) {
+pub fn copy_links(
+    links: &[(String, String)],
+    markdown: bool,
+    window: Option<&Window>,
+    cx: &mut App,
+) {
     if links.is_empty() {
         return;
     }
@@ -544,7 +549,11 @@ pub fn copy_links(links: &[(String, String)], markdown: bool, cx: &mut App) {
         .iter()
         .map(|(url, title)| (title.as_str(), url.as_str()));
     let text = ardia_state::omnibox::copied_link::copied_links(links, markdown);
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+    let item = gpui::ClipboardItem::new_string(text);
+    match window {
+        Some(window) => cx.write_to_clipboard_for_window(window, item),
+        None => cx.write_to_clipboard(item),
+    }
 }
 
 pub fn run_link_choice(
@@ -579,7 +588,7 @@ pub fn run_link_choice(
         return true;
     }
     if choice == "copy" || choice == "copyMarkdown" {
-        copy_links(links, choice == "copyMarkdown", cx);
+        copy_links(links, choice == "copyMarkdown", None, cx);
         return true;
     }
     false
@@ -688,6 +697,15 @@ fn run_bar_choice(
     let found = node.as_ref().and_then(|id| tree.get(id.as_str()).cloned());
     match &found {
         Some(BookmarkNode::Url { url, title, .. }) => {
+            if choice == "copy" || choice == "copyMarkdown" {
+                copy_links(
+                    &[(url.clone(), title.clone())],
+                    choice == "copyMarkdown",
+                    Some(window),
+                    cx,
+                );
+                return;
+            }
             if run_link_choice(
                 &ctx.host,
                 &ctx.window,
@@ -701,6 +719,10 @@ fn run_bar_choice(
         }
         Some(BookmarkNode::Folder { id, .. }) => {
             let links = edits::folder_links(&tree, id.as_str());
+            if choice == "copy" || choice == "copyMarkdown" {
+                copy_links(&links, choice == "copyMarkdown", Some(window), cx);
+                return;
+            }
             if run_link_choice(&ctx.host, &ctx.window, choice, &links, FOLDER_MANY, cx) {
                 return;
             }
@@ -2119,7 +2141,7 @@ mod tests {
             ("https://b.example/".into(), "B".into()),
         ];
         let copied = |markdown, cx: &mut gpui::TestAppContext| {
-            cx.update(|cx| copy_links(&links, markdown, cx));
+            cx.update(|cx| copy_links(&links, markdown, None, cx));
             cx.read_from_clipboard().and_then(|item| item.text())
         };
         assert_eq!(

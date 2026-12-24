@@ -1131,7 +1131,7 @@ fn run_menu_item(ctx: &Ctx, menu: &RowMenu, item: &RowMenuItem, cx: &mut App) {
         ),
         RowMenuItem::CopyLink | RowMenuItem::CopyLinkAsMarkdown => {
             let markdown = *item == RowMenuItem::CopyLinkAsMarkdown;
-            crate::bookmarks_bar::copy_links(&menu.links, markdown, cx)
+            crate::bookmarks_bar::copy_links(&menu.links, markdown, None, cx)
         }
         RowMenuItem::MoreFromThisSite => {
             let host = host_label(&first);
