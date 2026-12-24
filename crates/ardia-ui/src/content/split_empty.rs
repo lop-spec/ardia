@@ -10,8 +10,8 @@ use ardia_state::windows::CommandBarPlacementState;
 use ardia_state::{Action, BrowserState, TabId};
 use ardia_theme::FieldSurface;
 use gpui::{
-    AnyElement, Context, IntoElement, MouseButton, ParentElement, SharedString, Styled,
-    Subscription, Window, div, prelude::*,
+    AnyElement, ClipboardItem, Context, IntoElement, MouseButton, ParentElement, SharedString,
+    Styled, Subscription, Window, div, prelude::*,
 };
 
 use crate::content::toolbar::empty_pane_height;
@@ -379,7 +379,7 @@ impl BrowserWindowView {
                 }
             }
             Suggestion::Calc { value, .. } => {
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string(value.clone()));
+                cx.write_to_clipboard_for_window(window, ClipboardItem::new_string(value.clone()));
                 if let Some(pane) = self.split_empty.panes.get_mut(tab) {
                     pane.picked = None;
                     pane.text = value.clone();
