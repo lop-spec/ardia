@@ -18,9 +18,9 @@ use crate::sidebar::header::window_menu;
 use crate::window::chrome::Chrome;
 use crate::window::place_at::PlaceAt;
 
-pub const BUTTON: f32 = 16.0;
-pub const PITCH: f32 = 18.0;
-pub const GLYPH: f32 = 10.0;
+pub const BUTTON: f32 = 22.0;
+pub const PITCH: f32 = 26.0;
+pub const GLYPH: f32 = 13.0;
 pub const LEAD: f32 = 7.0;
 pub const LIGHT: f32 = 14.0;
 pub const LIGHT_PITCH: f32 = 23.0;

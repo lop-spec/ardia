@@ -274,6 +274,19 @@ fn folders_open_cascading_menus_with_open_all(cx: &mut TestAppContext) {
     browser.click(cx, "bookmarks-bar-item:Work");
     assert!(browser.bounds(cx, "bookmark-folder-menu:0").is_some());
     assert!(browser.bounds(cx, "bookmark-folder-row:Inside").is_some());
+    if cfg!(target_os = "windows") {
+        assert!(
+            browser
+                .bounds(cx, "bookmark-folder-action:Open All in New Tabs")
+                .is_none()
+        );
+        assert!(
+            browser
+                .bounds(cx, "bookmark-folder-action:Add to Sidebar as Group")
+                .is_none()
+        );
+        return;
+    }
     assert!(
         browser
             .bounds(cx, "bookmark-folder-action:Open All in New Tabs")

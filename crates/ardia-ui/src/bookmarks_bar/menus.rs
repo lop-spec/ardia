@@ -726,7 +726,7 @@ pub fn render_panels(
         let empty = ids
             .is_empty()
             .then(|| crate::primitives::list::empty_line("Empty", &p).h(px(fit::MENU_ROW)));
-        let footer = has_links.then(|| {
+        let footer = (has_links && !cfg!(target_os = "windows")).then(|| {
             let makes = super::groups::makes_group(tree, &panel.parent);
             let mut items = Vec::new();
             for (id, glyph, title, mode) in [

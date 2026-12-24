@@ -111,11 +111,17 @@ pub fn page_row_menu(target: &RowTarget, split: bool) -> Vec<NativeMenuItem> {
             restores_arc,
             show_path,
         } => {
-            let mut open = open_all_items(*links, None, false);
-            open.push(
-                NativeMenuItem::new("addGroup", "Add to Sidebar as Group", "sidebar.left")
-                    .enabled(*makes_group),
-            );
+            let mut open = if cfg!(target_os = "windows") {
+                Vec::new()
+            } else {
+                open_all_items(*links, None, false)
+            };
+            if !cfg!(target_os = "windows") {
+                open.push(
+                    NativeMenuItem::new("addGroup", "Add to Sidebar as Group", "sidebar.left")
+                        .enabled(*makes_group),
+                );
+            }
             if *restores_arc {
                 open.push(NativeMenuItem::new(
                     "restoreArc",
@@ -188,11 +194,17 @@ pub fn bar_menu(target: &BarTarget, bar_shown: bool, split: bool) -> Vec<NativeM
             makes_group,
             restores_arc,
         } => {
-            let mut open = open_all_items(*links, None, false);
-            open.push(
-                NativeMenuItem::new("addGroup", "Add to Sidebar as Group", "sidebar.left")
-                    .enabled(*makes_group),
-            );
+            let mut open = if cfg!(target_os = "windows") {
+                Vec::new()
+            } else {
+                open_all_items(*links, None, false)
+            };
+            if !cfg!(target_os = "windows") {
+                open.push(
+                    NativeMenuItem::new("addGroup", "Add to Sidebar as Group", "sidebar.left")
+                        .enabled(*makes_group),
+                );
+            }
             if *restores_arc {
                 open.push(NativeMenuItem::new(
                     "restoreArc",
@@ -274,18 +286,26 @@ mod tests {
             },
             true,
         );
-        assert_eq!(
-            titles(&folder),
-            [
+        let expected_folder: Vec<&str> = if cfg!(target_os = "windows") {
+            vec![
+                "Restore Arc Folders as Groups",
+                "—",
+                "Rename…",
+                "—",
+                "Delete Folder",
+            ]
+        } else {
+            vec![
                 "Open All in New Tabs",
                 "Add to Sidebar as Group",
                 "Restore Arc Folders as Groups",
                 "—",
                 "Rename…",
                 "—",
-                "Delete Folder"
+                "Delete Folder",
             ]
-        );
+        };
+        assert_eq!(titles(&folder), expected_folder);
         assert_eq!(
             titles(&page_row_menu(
                 &RowTarget::Several {
