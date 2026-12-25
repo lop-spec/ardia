@@ -4284,21 +4284,12 @@ impl BrowserWindowView {
     }
 
     fn inset(&self, window: &Window, menu_bar_shown: bool) -> f32 {
-        // Windows fork: the page frame fills the browser area edge to edge.
-        #[cfg(windows)]
-        {
-            let _ = (window, menu_bar_shown);
-            return 0.0;
-        }
-        #[cfg(not(windows))]
-        {
-            let full_screen = self.window_full_screen(window);
-            self.state.page_frame_inset_under_menu_bar(
-                self.window_id.as_str(),
-                full_screen,
-                menu_bar_shown,
-            )
-        }
+        let full_screen = self.window_full_screen(window);
+        self.state.page_frame_inset_under_menu_bar(
+            self.window_id.as_str(),
+            full_screen,
+            menu_bar_shown,
+        )
     }
 
     fn menu_bar_shown(&self, window: &Window, page_full: bool) -> bool {
