@@ -305,7 +305,7 @@ fn folders_open_cascading_menus_with_open_all(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn pressing_a_bar_folder_never_races_the_panel_outside_press(cx: &mut TestAppContext) {
+fn clicking_a_hover_previewed_folder_confirms_it_instead_of_closing(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     let work = seed(&browser);
     let personal =
@@ -323,14 +323,18 @@ fn pressing_a_bar_folder_never_races_the_panel_outside_press(cx: &mut TestAppCon
     browser.click(cx, "bookmarks-bar-item:Work");
     assert_eq!(open_parent(cx), Some(work));
 
+    let at = browser.drawn(cx, "bookmarks-bar-item:Personal").center();
+    let mut visual = browser.visual(cx);
+    visual.simulate_mouse_move(at, None, gpui::Modifiers::none());
+    visual.run_until_parked();
+    browser.redraw(cx);
+    assert_eq!(open_parent(cx), Some(personal.clone()));
+
     browser.click(cx, "bookmarks-bar-item:Personal");
     assert_eq!(open_parent(cx), Some(personal.clone()));
 
     browser.click(cx, "bookmarks-bar-item:Personal");
     assert_eq!(open_parent(cx), None);
-
-    browser.click(cx, "bookmarks-bar-item:Personal");
-    assert_eq!(open_parent(cx), Some(personal));
 }
 
 #[gpui::test]

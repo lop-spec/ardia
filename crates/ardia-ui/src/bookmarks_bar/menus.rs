@@ -72,12 +72,6 @@ fn inside_any_panel(ctx: &BarCtx, cx: &App, at: gpui::Point<gpui::Pixels>) -> bo
     })
 }
 
-fn inside_bar_trigger(ui: &super::BarUi, at: gpui::Point<gpui::Pixels>) -> bool {
-    ui.bounds.iter().any(|(key, bounds)| {
-        (key.starts_with("bar:") || key == "overflow" || key == "other") && bounds.contains(&at)
-    })
-}
-
 const SUBMENU_AIM_TIMEOUT: Duration = Duration::from_millis(300);
 
 fn submenu_aim_remaining(
@@ -857,10 +851,7 @@ pub fn render_panels(
                                     }
                                 })
                                 .on_mouse_down_out(move |event, _, cx| {
-                                    if event.button != MouseButton::Left
-                                        || inside_any_panel(&closer, cx, event.position)
-                                        || inside_bar_trigger(&closer.ui.read(cx), event.position)
-                                    {
+                                    if inside_any_panel(&closer, cx, event.position) {
                                         return;
                                     }
                                     closer.ui.update(cx, |ui, cx| {
