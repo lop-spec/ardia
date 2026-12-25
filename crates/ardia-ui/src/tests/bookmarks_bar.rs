@@ -335,6 +335,9 @@ fn clicking_a_hover_previewed_folder_confirms_it_instead_of_closing(cx: &mut Tes
 
     browser.click(cx, "bookmarks-bar-item:Personal");
     assert_eq!(open_parent(cx), None);
+
+    browser.click(cx, "bookmarks-bar-item:Personal");
+    assert_eq!(open_parent(cx), Some(personal));
 }
 
 #[gpui::test]

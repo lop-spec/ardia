@@ -72,6 +72,16 @@ fn inside_any_panel(ctx: &BarCtx, cx: &App, at: gpui::Point<gpui::Pixels>) -> bo
     })
 }
 
+fn inside_bar_trigger(ui: &super::BarUi, at: gpui::Point<gpui::Pixels>) -> bool {
+    let (x, y) = (at.x.0, at.y.0);
+    ui.bounds.keys().any(|key| {
+        (key.starts_with("bar:") || key == "overflow" || key == "other")
+            && ui
+                .rect(key)
+                .is_some_and(|r| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
+    })
+}
+
 const SUBMENU_AIM_TIMEOUT: Duration = Duration::from_millis(300);
 
 fn submenu_aim_remaining(
@@ -851,11 +861,17 @@ pub fn render_panels(
                                     }
                                 })
                                 .on_mouse_down_out(move |event, _, cx| {
-                                    if inside_any_panel(&closer, cx, event.position) {
+                                    if inside_any_panel(&closer, cx, event.position)
+                                        || inside_bar_trigger(&closer.ui.read(cx), event.position)
+                                    {
                                         return;
                                     }
                                     closer.ui.update(cx, |ui, cx| {
-                                        ui.close_all(true);
+                                        if event.button == MouseButton::Left {
+                                            ui.close_all(true);
+                                        } else {
+                                            ui.close_all(false);
+                                        }
                                         cx.notify();
                                     });
                                 })
