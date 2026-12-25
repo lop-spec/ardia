@@ -73,7 +73,7 @@ fn inside_any_panel(ctx: &BarCtx, cx: &App, at: gpui::Point<gpui::Pixels>) -> bo
 }
 
 fn inside_bar_trigger(ui: &super::BarUi, at: gpui::Point<gpui::Pixels>) -> bool {
-    let (x, y) = (at.x.0, at.y.0);
+    let (x, y) = (crate::scale::points(at.x), crate::scale::points(at.y));
     ui.bounds.keys().any(|key| {
         (key.starts_with("bar:") || key == "overflow" || key == "other")
             && ui
