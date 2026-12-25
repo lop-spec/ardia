@@ -238,7 +238,6 @@ constexpr const char* kSwitchesThatOpenTheProfile[] = {
     "remote-debugging-port",
     "remote-debugging-socket-name",
     "remote-debugging-targets",
-    "silent-debugger-extension-api",
     "ssl-key-log-file",
     "unsafely-treat-insecure-origin-as-secure",
     "webtransport-developer-mode",
@@ -338,6 +337,9 @@ void AddLaunchSwitches(base::CommandLine* command_line) {
   command_line->AppendSwitch(switches::kNoDefaultBrowserCheck);
   command_line->AppendSwitch(switches::kHideCrashRestoreBubble);
   command_line->AppendSwitch("keep-old-history");
+  // The Windows fork suppresses the extension debugger warning infobar for real
+  // profiles; see FORK/README.md (M4).
+  command_line->AppendSwitch(switches::kSilentDebuggerExtensionApi);
   AddFeatures(command_line, switches::kDisableFeatures,
               "CalculateNativeWinOcclusion,SettingsGlowupJourneys");
   AddDefaultDisabledFeatures(command_line,

@@ -382,3 +382,9 @@ class LaunchSwitches(unittest.TestCase):
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             ran = subprocess.run([str(binary)], capture_output=True, text=True)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+
+    def test_windows_launch_suppresses_the_extension_debugger_warning(self):
+        main = (WIN / 'main.cc').read_text()
+        startup = function(main, 'void AddLaunchSwitches(')
+        self.assertIn('command_line->AppendSwitch(switches::kSilentDebuggerExtensionApi);', startup)
+        self.assertNotIn('"silent-debugger-extension-api"', main)
