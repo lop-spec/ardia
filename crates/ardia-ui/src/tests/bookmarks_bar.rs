@@ -305,6 +305,35 @@ fn folders_open_cascading_menus_with_open_all(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn pressing_a_bar_folder_never_races_the_panel_outside_press(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    let work = seed(&browser);
+    let personal =
+        edits::add_folder_to_bar(browser.host.store(), &profile(&browser), "Personal").unwrap();
+    show_bar(&browser, cx);
+    let open_parent = |cx: &mut TestAppContext| {
+        cx.update(|cx| {
+            crate::bookmarks_bar::ui_for(&browser.window, cx)
+                .read(cx)
+                .panels
+                .first()
+                .map(|p| p.parent.clone())
+        })
+    };
+    browser.click(cx, "bookmarks-bar-item:Work");
+    assert_eq!(open_parent(cx), Some(work));
+
+    browser.click(cx, "bookmarks-bar-item:Personal");
+    assert_eq!(open_parent(cx), Some(personal.clone()));
+
+    browser.click(cx, "bookmarks-bar-item:Personal");
+    assert_eq!(open_parent(cx), None);
+
+    browser.click(cx, "bookmarks-bar-item:Personal");
+    assert_eq!(open_parent(cx), Some(personal));
+}
+
+#[gpui::test]
 fn clicking_a_bar_bookmark_opens_it_in_the_tab(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     seed(&browser);
