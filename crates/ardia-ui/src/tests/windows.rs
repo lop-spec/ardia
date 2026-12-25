@@ -204,7 +204,16 @@ impl<'a, V: gpui::Render + 'static> Win<'a, V> {
 
 impl<'a> Win<'a, SettingsWindowView> {
     fn settings(cx: &'a mut TestAppContext) -> Self {
-        Self::open_with(cx, |_| {}, open_settings_window)
+        Self::open_with(
+            cx,
+            |host| {
+                host.dispatch(ardia_state::Action::UpdateSettings {
+                    patch: ardia_state::settings::SettingsPatch::new().set("pageFrame", 9),
+                    from_sync: false,
+                });
+            },
+            open_settings_window,
+        )
     }
 
     fn settings_on(cx: &'a mut TestAppContext, sel: &'static str) -> Self {

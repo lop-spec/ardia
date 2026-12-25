@@ -12,6 +12,7 @@ fn with_windows(minimalism: bool) -> BrowserState {
     settings.minimalism_mode = minimalism;
     settings.address_bar = AddressBar::Toolbar;
     settings.borderless_mode = false;
+    settings.page_frame = 9.0;
     let profile = ProfileId::from(ardia_state::ids::DEFAULT_PROFILE_ID);
     let windows = Arc::make_mut(&mut state.windows);
     for (id, kind) in [

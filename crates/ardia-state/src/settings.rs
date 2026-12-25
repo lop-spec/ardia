@@ -1362,7 +1362,10 @@ mod tests {
         );
         assert!(settings.page_frame_zero_when_tabs_hidden);
         assert_eq!(settings.page_frame_inset(true, false), 0.0);
-        assert_eq!(settings.page_frame_inset(false, true), 9.0);
+        assert_eq!(
+            settings.page_frame_inset(false, true),
+            f32::from(PAGE_FRAME_DEFAULT)
+        );
     }
 
     #[test]
