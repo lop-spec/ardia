@@ -341,6 +341,41 @@ fn clicking_a_hover_previewed_folder_confirms_it_instead_of_closing(cx: &mut Tes
 }
 
 #[gpui::test]
+fn a_bar_press_keeps_a_hover_previewed_folder_open_with_stale_bounds(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    seed(&browser);
+    let personal =
+        edits::add_folder_to_bar(browser.host.store(), &profile(&browser), "Personal").unwrap();
+    show_bar(&browser, cx);
+    let at = browser.drawn(cx, "bookmarks-bar-item:Personal").center();
+    let mut visual = browser.visual(cx);
+    visual.simulate_mouse_move(at, None, gpui::Modifiers::none());
+    visual.run_until_parked();
+    browser.redraw(cx);
+    cx.update(|cx| {
+        let ui = crate::bookmarks_bar::ui_for(&browser.window, cx);
+        ui.update(cx, |ui, _| {
+            assert_eq!(
+                ui.panels.first().map(|p| p.parent.clone()),
+                Some(personal.clone())
+            );
+            ui.bounds.retain(|key, _| !key.starts_with("bar:"));
+        });
+    });
+    browser.click(cx, "bookmarks-bar-item:Personal");
+    assert_eq!(
+        cx.update(|cx| {
+            crate::bookmarks_bar::ui_for(&browser.window, cx)
+                .read(cx)
+                .panels
+                .first()
+                .map(|p| p.parent.clone())
+        }),
+        Some(personal)
+    );
+}
+
+#[gpui::test]
 fn clicking_a_bar_bookmark_opens_it_in_the_tab(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     seed(&browser);

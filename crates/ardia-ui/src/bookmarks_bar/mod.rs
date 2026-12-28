@@ -81,6 +81,7 @@ pub struct BarUi {
     pub sprung: bool,
     pub last_closed: Option<(String, Instant)>,
     pub hover_opened: Option<String>,
+    pub bar_press_at: Option<Instant>,
     pub hover_generation: u64,
     pub hovered_row: Option<String>,
     pub aim_from: Option<(usize, gpui::Point<gpui::Pixels>)>,
@@ -153,6 +154,7 @@ impl BarUi {
             sprung: false,
             last_closed: None,
             hover_opened: None,
+            bar_press_at: None,
             hover_generation: 0,
             hovered_row: None,
             aim_from: None,
@@ -1527,6 +1529,7 @@ fn bar_item(
     let key = format!("bar:{}", item.id);
     let tip: SharedString = fit::chip_tip(&item.title, item.url.as_deref()).into();
     let clicker = ctx.clone();
+    let press = ctx.clone();
     let hover = ctx.clone();
     let middle = ctx.clone();
     let menu = ctx.clone();
@@ -1576,6 +1579,11 @@ fn bar_item(
                     level: 0,
                 });
                 cx.notify();
+            });
+        })
+        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+            press.ui.update(cx, |ui, _| {
+                ui.bar_press_at = Some(motion_clock::now());
             });
         })
         .on_mouse_down(MouseButton::Middle, move |event, _, _| {
