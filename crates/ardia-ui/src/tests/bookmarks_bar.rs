@@ -335,9 +335,10 @@ fn folders_open_on_click_and_close_when_the_pointer_leaves(cx: &mut TestAppConte
     visual.simulate_mouse_move(personal_at, None, gpui::Modifiers::none());
     visual.run_until_parked();
     browser.redraw(cx);
-    cx.executor().advance_clock(std::time::Duration::from_millis(
-        crate::bookmarks_bar::fit::MENU_LEAVE_MS + 100,
-    ));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(
+            crate::bookmarks_bar::fit::MENU_LEAVE_MS + 100,
+        ));
     cx.run_until_parked();
     browser.redraw(cx);
     assert_eq!(
@@ -353,9 +354,10 @@ fn folders_open_on_click_and_close_when_the_pointer_leaves(cx: &mut TestAppConte
     let mut visual = browser.visual(cx);
     visual.simulate_mouse_move(menu.center(), None, gpui::Modifiers::none());
     visual.run_until_parked();
-    cx.executor().advance_clock(std::time::Duration::from_millis(
-        crate::bookmarks_bar::fit::MENU_LEAVE_MS + 100,
-    ));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(
+            crate::bookmarks_bar::fit::MENU_LEAVE_MS + 100,
+        ));
     cx.run_until_parked();
     browser.redraw(cx);
     assert_eq!(
@@ -368,9 +370,10 @@ fn folders_open_on_click_and_close_when_the_pointer_leaves(cx: &mut TestAppConte
     let mut visual = browser.visual(cx);
     visual.simulate_mouse_move(away, None, gpui::Modifiers::none());
     visual.run_until_parked();
-    cx.executor().advance_clock(std::time::Duration::from_millis(
-        crate::bookmarks_bar::fit::MENU_LEAVE_MS + 100,
-    ));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(
+            crate::bookmarks_bar::fit::MENU_LEAVE_MS + 100,
+        ));
     cx.run_until_parked();
     browser.redraw(cx);
     assert_eq!(
@@ -386,7 +389,7 @@ fn folders_open_on_click_and_close_when_the_pointer_leaves(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn subfolders_open_only_on_click_and_mouse_leave_closes_them(cx: &mut TestAppContext) {
+fn subfolders_open_on_hover_switch_and_close_with_the_pointer(cx: &mut TestAppContext) {
     let browser = Browser::open(cx);
     let work = seed(&browser);
     let deeper = edits::add_folder(
@@ -406,49 +409,102 @@ fn subfolders_open_only_on_click_and_mouse_leave_closes_them(cx: &mut TestAppCon
         "https://inner.example/",
     )
     .unwrap();
+    let second = edits::add_folder(
+        browser.host.store(),
+        &profile(&browser),
+        &work,
+        None,
+        "Second",
+    )
+    .unwrap();
     show_bar(&browser, cx);
     browser.click(cx, "bookmarks-bar-item:Work");
+    let panel_parent = |cx: &mut TestAppContext, level: usize| {
+        cx.update(|cx| {
+            crate::bookmarks_bar::ui_for(&browser.window, cx)
+                .read(cx)
+                .panels
+                .iter()
+                .find(|panel| panel.level == level)
+                .map(|panel| panel.parent.clone())
+        })
+    };
+    let hover_ms = crate::bookmarks_bar::fit::MENU_HOVER_MS;
+    let leave_ms = crate::bookmarks_bar::fit::MENU_LEAVE_MS;
     let deeper_at = browser.drawn(cx, "bookmark-folder-row:Deeper").center();
     let mut visual = browser.visual(cx);
     visual.simulate_mouse_move(deeper_at, None, gpui::Modifiers::none());
     visual.run_until_parked();
-    let ui = cx.update(|cx| crate::bookmarks_bar::ui_for(&browser.window, cx));
-    assert!(
-        cx.update(|cx| ui.read(cx).panels.iter().all(|panel| panel.level == 0)),
-        "hovering a subfolder row does not open it"
+    browser.redraw(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(hover_ms - 50));
+    cx.run_until_parked();
+    browser.redraw(cx);
+    assert_eq!(
+        panel_parent(cx, 1),
+        None,
+        "the submenu waits for the hover delay"
     );
-
-    browser.click(cx, "bookmark-folder-row:Deeper");
-    assert!(browser.bounds(cx, "bookmark-folder-menu:1").is_some());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(100));
+    cx.run_until_parked();
+    browser.redraw(cx);
+    assert_eq!(panel_parent(cx, 1), Some(deeper.clone()));
     assert!(browser.bounds(cx, "bookmark-folder-row:Inner").is_some());
-    let parent_menu = browser.drawn(cx, "bookmark-folder-menu:0");
+
     let child_menu = browser.drawn(cx, "bookmark-folder-menu:1");
-    let mut visual = browser.visual(cx);
     visual.simulate_mouse_move(child_menu.center(), None, gpui::Modifiers::none());
     visual.run_until_parked();
-    cx.executor().advance_clock(std::time::Duration::from_millis(
-        crate::bookmarks_bar::fit::MENU_LEAVE_MS + 100,
-    ));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(leave_ms + 100));
     cx.run_until_parked();
     browser.redraw(cx);
-    assert!(
-        cx.update(|cx| ui.read(cx).panels.iter().any(|panel| panel.level == 1)),
+    assert_eq!(
+        panel_parent(cx, 1),
+        Some(deeper),
         "moving into the submenu keeps it open"
     );
-    let away = gpui::point(
-        parent_menu.left() - gpui::px(20.),
-        parent_menu.bottom().max(child_menu.bottom()) + gpui::px(20.),
-    );
-    let mut visual = browser.visual(cx);
-    visual.simulate_mouse_move(away, None, gpui::Modifiers::none());
+
+    let second_at = browser.drawn(cx, "bookmark-folder-row:Second").center();
+    visual.simulate_mouse_move(second_at, None, gpui::Modifiers::none());
     visual.run_until_parked();
-    cx.executor().advance_clock(std::time::Duration::from_millis(
-        crate::bookmarks_bar::fit::MENU_LEAVE_MS + 100,
-    ));
+    browser.redraw(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(hover_ms + 100));
     cx.run_until_parked();
     browser.redraw(cx);
-    assert!(
-        cx.update(|cx| ui.read(cx).panels.is_empty()),
+    assert_eq!(
+        panel_parent(cx, 1),
+        Some(second),
+        "hovering another folder row switches the submenu"
+    );
+
+    let inside_at = browser.drawn(cx, "bookmark-folder-row:Inside").center();
+    visual.simulate_mouse_move(inside_at, None, gpui::Modifiers::none());
+    visual.run_until_parked();
+    browser.redraw(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(hover_ms + 100));
+    cx.run_until_parked();
+    browser.redraw(cx);
+    assert_eq!(
+        panel_parent(cx, 1),
+        None,
+        "hovering a link row closes the submenu"
+    );
+    assert_eq!(panel_parent(cx, 0), Some(work));
+
+    let menu = browser.drawn(cx, "bookmark-folder-menu:0");
+    let away = gpui::point(menu.left() - gpui::px(20.), menu.bottom() + gpui::px(20.));
+    visual.simulate_mouse_move(away, None, gpui::Modifiers::none());
+    visual.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(leave_ms + 100));
+    cx.run_until_parked();
+    browser.redraw(cx);
+    assert_eq!(
+        panel_parent(cx, 0),
+        None,
         "moving the pointer away closes the whole menu"
     );
 }

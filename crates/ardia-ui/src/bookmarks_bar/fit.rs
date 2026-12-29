@@ -43,6 +43,7 @@ pub const SLIDE_OMEGA: f32 = 90.0;
 pub const SLIDE_REST: f32 = 0.25;
 pub const TOGGLE_CLOSE_WINDOW_MS: u64 = 300;
 pub const MENU_LEAVE_MS: u64 = 120;
+pub const MENU_HOVER_MS: u64 = 400;
 pub const ROW_INSET: f32 = ardia_theme::layout::panel::ROW_INSET;
 pub const ROW_PADDING: f32 = ardia_theme::layout::panel::ROW_PADDING;
 pub const ICON_SLOT: f32 = ardia_theme::layout::panel::ICON_SLOT;

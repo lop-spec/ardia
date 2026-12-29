@@ -80,6 +80,9 @@ pub struct BarUi {
     pub panels: Vec<Panel>,
     pub sprung: bool,
     pub last_closed: Option<(String, Instant)>,
+    pub hover_row: Option<String>,
+    pub hover_generation: u64,
+    pub leave_generation: u64,
     pub spot: Option<Spot>,
     pub tab_spot_drag: Option<u64>,
     pub dragging: Option<BookmarkId>,
@@ -147,6 +150,9 @@ impl BarUi {
             panels: Vec::new(),
             sprung: false,
             last_closed: None,
+            hover_row: None,
+            hover_generation: 0,
+            leave_generation: 0,
             spot: None,
             tab_spot_drag: None,
             dragging: None,
@@ -219,6 +225,12 @@ impl BarUi {
         self.dialog.is_some() || self.prompt.is_some()
     }
 
+    pub fn cancel_hover(&mut self) {
+        self.hover_row = None;
+        self.hover_generation += 1;
+        self.leave_generation += 1;
+    }
+
     pub fn open_panel(&mut self, panel: Panel, sprung: bool) {
         if self
             .panels
@@ -227,6 +239,7 @@ impl BarUi {
         {
             return;
         }
+        self.cancel_hover();
         let level = panel.level;
         self.retire(|p| p.level < level);
         self.sprung = if level == 0 {
@@ -260,6 +273,7 @@ impl BarUi {
     }
 
     pub fn close_above(&mut self, level: usize) {
+        self.cancel_hover();
         self.retire(|p| p.level <= level);
     }
 
@@ -268,6 +282,7 @@ impl BarUi {
             self.last_closed = Some((root.key.clone(), motion_clock::now()));
         }
         self.context_menu = None;
+        self.cancel_hover();
         self.retire(|_| false);
         self.sprung = false;
     }
@@ -1229,9 +1244,13 @@ impl RenderOnce for BarView {
         }
         let overflow_button = overflow.then(|| {
             let opener = ctx.clone();
+            let hover_overflow = ctx.clone();
             let root = bar_root.clone();
             div()
                 .relative()
+                .on_mouse_move(move |_, window, cx| {
+                    menus::bar_pointer_event(&hover_overflow, window, cx);
+                })
                 .child(measure(&ctx.ui, "overflow".into()))
                 .child(chip(
                     ctx.host.as_ref(),
@@ -1266,12 +1285,16 @@ impl RenderOnce for BarView {
         });
         let other = has_other.then(|| {
             let opener = ctx.clone();
+            let hover_other = ctx.clone();
             let root = other_root.clone();
             let active = open_root.as_ref() == Some(&other_root);
             let ring = into.as_ref() == Some(&other_root);
             div()
                 .flex()
                 .items_center()
+                .on_mouse_move(move |_, window, cx| {
+                    menus::bar_pointer_event(&hover_other, window, cx);
+                })
                 .child(
                     div().mx(px(space::S)).child(
                         crate::primitives::shapes::Divider::vertical(&p)
@@ -1353,16 +1376,12 @@ impl RenderOnce for BarView {
             })
             .on_hover({
                 let hover_exit = hover_exit.clone();
-                move |hovered, window, cx| {
-                    if !*hovered {
-                        menus::close_when_pointer_leaves(&hover_exit, window, cx);
-                    }
+                move |_, window, cx| {
+                    menus::bar_pointer_event(&hover_exit, window, cx);
                 }
             })
             .on_mouse_move(move |_, window, cx| {
-                if hover_exit.ui.read(cx).folder_menus_open() {
-                    menus::close_when_pointer_leaves(&hover_exit, window, cx);
-                }
+                menus::bar_pointer_event(&hover_exit, window, cx);
             })
             .on_drag_move::<BarDrag>(move |event, window, cx| {
                 let at = (
@@ -1507,6 +1526,7 @@ fn bar_item(
     let key = format!("bar:{}", item.id);
     let tip: SharedString = fit::chip_tip(&item.title, item.url.as_deref()).into();
     let clicker = ctx.clone();
+    let pointer = ctx.clone();
     let middle = ctx.clone();
     let menu = ctx.clone();
     let (id, url, folder) = (item.id.clone(), item.url.clone(), item.folder);
@@ -1534,6 +1554,9 @@ fn bar_item(
         .debug_selector(move || selector)
         .when(hidden, |this| this.opacity(0.))
         .child(measure(&ctx.ui, key))
+        .on_mouse_move(move |_, window, cx| {
+            menus::bar_pointer_event(&pointer, window, cx);
+        })
         .on_mouse_down(MouseButton::Middle, move |event, _, _| {
             if let Some(url) = middle_url.as_deref() {
                 open_bookmark_url(

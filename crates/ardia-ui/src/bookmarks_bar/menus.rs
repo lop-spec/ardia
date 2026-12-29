@@ -10,8 +10,8 @@ use crate::sidebar::motion_clock;
 use ardia_state::BookmarkId;
 use ardia_state::bookmarks::{BookmarkNode, BookmarkTree};
 use gpui::{
-    AnyElement, AnyWindowHandle, App, IntoElement, MouseButton, ParentElement,
-    SharedString, Styled, Window, anchored, deferred, div, point, prelude::*,
+    AnyElement, AnyWindowHandle, App, IntoElement, MouseButton, ParentElement, SharedString,
+    Styled, Window, anchored, deferred, div, point, prelude::*,
 };
 
 use super::fit::{self, ItemHit, Spot, ZoneItem};
@@ -56,7 +56,10 @@ fn inside_open_trigger(ui: &super::BarUi, at: gpui::Point<gpui::Pixels>) -> bool
         .filter(|panel| panel.level == 0)
         .any(|panel| {
             let b = panel.anchor;
-            b.x - margin <= x && x < b.x + b.w + margin && b.y - margin <= y && y < b.y + b.h + margin
+            b.x - margin <= x
+                && x < b.x + b.w + margin
+                && b.y - margin <= y
+                && y < b.y + b.h + margin
         })
 }
 
@@ -71,27 +74,37 @@ fn inside_bar_trigger(ui: &super::BarUi, at: gpui::Point<gpui::Pixels>) -> bool 
     })
 }
 
-pub(super) fn close_when_pointer_leaves(ctx: &BarCtx, window: &mut Window, cx: &mut App) {
+pub(super) fn schedule_leave_close(ctx: &BarCtx, window: &mut Window, cx: &mut App) {
     let closer = ctx.clone();
+    let generation = ctx.ui.update(cx, |ui, _| {
+        ui.leave_generation += 1;
+        ui.leave_generation
+    });
     let wait = Duration::from_millis(fit::MENU_LEAVE_MS);
     window
         .spawn(cx, async move |cx| {
             cx.background_executor().timer(wait).await;
             let _ = cx.update(|window, cx| {
                 closer.ui.update(cx, |ui, cx| {
-                    if !ui.folder_menus_open() || ui.dragging.is_some() || ui.holds_keyboard() {
+                    if ui.leave_generation != generation
+                        || !ui.folder_menus_open()
+                        || ui.dragging.is_some()
+                        || ui.holds_keyboard()
+                    {
+                        return;
+                    }
+                    if window.pointer_exited() {
+                        ui.close_all(false);
+                        cx.notify();
                         return;
                     }
                     let position = window.mouse_position();
-                    let deepest = panel_level_at(ui, position);
-                    if deepest.is_none() && !inside_open_trigger(ui, position) {
+                    if panel_level_at(ui, position).is_some() {
+                        return;
+                    }
+                    if !inside_open_trigger(ui, position) {
                         ui.close_all(false);
                         cx.notify();
-                    } else if let Some(level) = deepest {
-                        if ui.panels.iter().any(|panel| panel.level > level) {
-                            ui.close_above(level);
-                            cx.notify();
-                        }
                     } else if ui.panels.iter().any(|panel| panel.level > 0) {
                         ui.close_above(0);
                         cx.notify();
@@ -100,6 +113,105 @@ pub(super) fn close_when_pointer_leaves(ctx: &BarCtx, window: &mut Window, cx: &
             });
         })
         .detach();
+}
+
+pub(super) fn bar_pointer_event(ctx: &BarCtx, window: &mut Window, cx: &mut App) {
+    if ctx.ui.read(cx).folder_menus_open() {
+        schedule_leave_close(ctx, window, cx);
+    }
+}
+
+pub(super) fn row_hovered(
+    ctx: &BarCtx,
+    level: usize,
+    id: &BookmarkId,
+    folder: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if cx.has_active_drag() {
+        return;
+    }
+    let key = row_key(level, id);
+    let (generation, action) = ctx.ui.update(cx, |ui, _| {
+        ui.leave_generation += 1;
+        if ui.dragging.is_some() || !ui.folder_menus_open() {
+            ui.cancel_hover();
+            return (ui.hover_generation, None);
+        }
+        if ui.hover_row.as_deref() == Some(key.as_str()) {
+            return (ui.hover_generation, None);
+        }
+        ui.hover_generation += 1;
+        ui.hover_row = Some(key.clone());
+        let child = ui
+            .panels
+            .iter()
+            .find(|panel| panel.level == level + 1)
+            .map(|panel| panel.parent.clone());
+        let open = folder && child.as_ref() != Some(id);
+        let action = (open || (!folder && child.is_some())).then_some(open);
+        (ui.hover_generation, action)
+    });
+    let Some(open) = action else {
+        return;
+    };
+    let wait = Duration::from_millis(fit::MENU_HOVER_MS);
+    let ui = ctx.ui.clone();
+    let id = id.clone();
+    window
+        .spawn(cx, async move |cx| {
+            cx.background_executor().timer(wait).await;
+            let _ = cx.update(|window, cx| {
+                if window.pointer_exited() {
+                    return;
+                }
+                let position = window.mouse_position();
+                let x = crate::scale::points(position.x);
+                let y = crate::scale::points(position.y);
+                ui.update(cx, |ui, cx| {
+                    let inside = ui
+                        .rect(&row_key(level, &id))
+                        .is_some_and(|r| r.x <= x && x < r.x + r.w && r.y <= y && y < r.y + r.h);
+                    if ui.hover_generation != generation
+                        || ui.dragging.is_some()
+                        || !ui.folder_menus_open()
+                        || !inside
+                    {
+                        return;
+                    }
+                    if open {
+                        if let Some(anchor) = ui.rect(&row_key(level, &id)) {
+                            ui.open_panel(
+                                Panel {
+                                    key: panel_key(&id, 0),
+                                    parent: id.clone(),
+                                    from: 0,
+                                    anchor,
+                                    level: level + 1,
+                                },
+                                false,
+                            );
+                            cx.notify();
+                        }
+                    } else if ui.panels.iter().any(|panel| panel.level > level) {
+                        ui.close_above(level);
+                        cx.notify();
+                    }
+                });
+            });
+        })
+        .detach();
+}
+
+pub(super) fn row_unhovered(ctx: &BarCtx, level: usize, id: &BookmarkId, cx: &mut App) {
+    let key = row_key(level, id);
+    ctx.ui.update(cx, |ui, _| {
+        if ui.hover_row.as_deref() == Some(key.as_str()) {
+            ui.hover_row = None;
+            ui.hover_generation += 1;
+        }
+    });
 }
 
 fn open_child(ctx: &BarCtx, level: usize, id: &BookmarkId, cx: &mut App) {
@@ -213,10 +325,11 @@ fn menu_row(
         width: fit::MENU_WIDTH - fit::ROW_INSET * 2.0,
         p,
     };
+    let hover = ctx.clone();
     let click = ctx.clone();
     let middle = ctx.clone();
     let menu = ctx.clone();
-    let (click_id, menu_id) = (id.clone(), id.clone());
+    let (hover_id, click_id, menu_id) = (id.clone(), id.clone(), id.clone());
     let (click_url, middle_url) = (url.clone(), url.clone());
     let selector = format!("bookmark-folder-row:{title}");
     let tip = url;
@@ -228,6 +341,13 @@ fn menu_row(
         .when(motion.hidden, |this| this.opacity(0.))
         .gap(px(fit::ICON_GAP))
         .debug_selector(move || selector)
+        .on_hover(move |hovered, window, cx| {
+            if *hovered {
+                row_hovered(&hover, level, &hover_id, folder, window, cx);
+            } else {
+                row_unhovered(&hover, level, &hover_id, cx);
+            }
+        })
         .on_click(move |event, _, cx| {
             if folder {
                 open_child(&click, level, &click_id, cx);
@@ -693,8 +813,10 @@ pub fn render_panels(
                             let panel_hover = ctx.clone();
                             this.child(measure(&ctx.ui, menu_key))
                                 .on_hover(move |hovered, window, cx| {
-                                    if !*hovered {
-                                        close_when_pointer_leaves(&panel_hover, window, cx);
+                                    if *hovered {
+                                        panel_hover.ui.update(cx, |ui, _| ui.leave_generation += 1);
+                                    } else {
+                                        schedule_leave_close(&panel_hover, window, cx);
                                     }
                                 })
                                 .on_mouse_down_out(move |event, window, cx| {
