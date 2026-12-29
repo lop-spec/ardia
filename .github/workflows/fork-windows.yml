@@ -78,6 +78,11 @@ jobs:
           cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- tests::pages::
           cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- tests::sidebar_holds::
           cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- tests::split_pane_handle::
+      - name: Bookmark bar tests
+        if: ${{ github.event_name == 'push' || inputs.mode == 'tests' || inputs.mode == 'checks' }}
+        shell: bash
+        run: |
+          cargo test --locked -p ardia-ui --lib --config 'build.rustc-wrapper=""' -- tests::bookmarks_bar::
       - name: App reader, release notes and NTP tests
         if: ${{ github.event_name == 'push' || inputs.mode == 'tests' || inputs.mode == 'checks' }}
         shell: bash
